@@ -1376,7 +1376,7 @@ function handleStaff_(ev) {
  *   LINE_LOGIN_CHANNEL_SECRET … LINE ログインのチャネルシークレット（必須）
  */
 /** サーバー（Apps Script）の版。tools/build-pages.js が dist/Code.gs を作るときに入れる（画面の版とくらべて、古いままなら知らせる） */
-const SERVER_VERSION = '24153ab3bb';
+const SERVER_VERSION = 'b7dde0223c';
 
 const CONFIG = {
   TIMEZONE: 'Asia/Tokyo',
@@ -1447,7 +1447,7 @@ const CHOICES = {
   TARGETS: ['全員', '3年生以上', '4年生以上', '希望者'],
   ABSENCE_REASONS: ['体調不良', '家の都合', '学校行事', 'その他'],
   // 大会の手続き（チェックリスト）の種類
-  TASKS: ['エントリー控え', '参加費支払い', 'プログラム', '受付', '招集', '進出', 'リレー予選', 'リレー決勝', 'レーン', 'ナンバー', 'リザルト', '陣地', '集金催促', 'エントリー催促', '参加費の受け渡し', '結果入力催促'],
+  TASKS: ['エントリー控え', '参加費支払い', 'プログラム', '受付', '招集', '進出', 'リレー予選', 'リレー決勝', 'レーン', 'ナンバー', 'リザルト', '陣地', '集金催促', 'エントリー催促', '参加費の受け渡し', '結果入力催促', '当番表メモ'],
   // だれでも報告できる手続き（会場で助け合えるように）。ほかは役員と当番だけ
   OPEN_TASKS: ['招集', '進出', 'レーン', 'ナンバー', 'リザルト', '陣地'],
   ROUNDS: ['予選', '準決勝', '決勝', 'タイムレース'],
@@ -2970,7 +2970,7 @@ function buildState_(ctx) {
     .filter((x) => x.id && raceKeys[x.eventKey])
     .map((x) => ({ id: x.id, key: x.eventKey, start: x['開始'], race: x['種目'], group: x['区分'], heat: x['組'], call: x['招集'], warm: x['アップ'], memo: x['メモ'] }));
   const tasks = readRows_(SHEETS.TASKS)
-    .filter((x) => x.id && raceKeys[x.eventKey])
+    .filter((x) => x.id && (raceKeys[x.eventKey] || x['種類'] === '当番表メモ')) // 当番表のメモは練習の日にも
     .map((x) => ({ id: x.id, key: x.eventKey, kind: x['種類'], target: x['対象'], done: x['状態'] === '済', memo: x['メモ'], photos: splitNames_(x['写真ID']), by: x['更新者'], at: x['日時'] }));
   // アルバム：1年分の写真（LINEグループに送られた写真と、ポータルから上げた写真）
   const photos = readRows_(SHEETS.PHOTOS)

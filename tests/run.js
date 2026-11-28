@@ -1831,6 +1831,17 @@ test('大会当番はメインとサブの2家族：自動で2家族（回数が
   assert.strictEqual(plain(st.duties).find((x) => x.key === race.key && x.fam === 'TEST_E').role, 'サブ');
 });
 
+test('当番表の備考メモ：練習の日にも書ける（役員・当番）', () => {
+  const gas = setupClub();
+  const kA = gas.login('U1').key, k2 = gas.login('U2').key;
+  gas.sheet('家族').data.forEach((r) => { if (r[0] === 'U1') r[3] = '○'; });
+  let st = gas.ctx.api(kA, 'bootstrap');
+  const prac = st.events.find((e) => e.type === '練習');
+  assert.throws(() => gas.ctx.api(k2, 'setTask', { key: prac.key, kind: '当番表メモ', target: '', memo: 'x' }), /役員|当番/);
+  st = gas.ctx.api(kA, 'setTask', { key: prac.key, kind: '当番表メモ', target: '', memo: '雨天時は体育館' });
+  assert.strictEqual(plain(st.tasks).find((t) => t.key === prac.key && t.kind === '当番表メモ').memo, '雨天時は体育館');
+});
+
 test('Bot：役員には当番カレンダー（輪番づくり）を開くリンク', () => {
   const gas = setupClub();
   gas.login('U1');

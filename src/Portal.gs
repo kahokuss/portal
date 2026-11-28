@@ -298,7 +298,7 @@ function buildState_(ctx) {
     .filter((x) => x.id && raceKeys[x.eventKey])
     .map((x) => ({ id: x.id, key: x.eventKey, start: x['開始'], race: x['種目'], group: x['区分'], heat: x['組'], call: x['招集'], warm: x['アップ'], memo: x['メモ'] }));
   const tasks = readRows_(SHEETS.TASKS)
-    .filter((x) => x.id && raceKeys[x.eventKey])
+    .filter((x) => x.id && (raceKeys[x.eventKey] || x['種類'] === '当番表メモ')) // 当番表のメモは練習の日にも
     .map((x) => ({ id: x.id, key: x.eventKey, kind: x['種類'], target: x['対象'], done: x['状態'] === '済', memo: x['メモ'], photos: splitNames_(x['写真ID']), by: x['更新者'], at: x['日時'] }));
   // アルバム：1年分の写真（LINEグループに送られた写真と、ポータルから上げた写真）
   const photos = readRows_(SHEETS.PHOTOS)

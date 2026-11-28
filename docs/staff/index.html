@@ -901,9 +901,9 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "0470633ede";
+var BUILD = "c0ab0b374d";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
-var EXPECT_SERVER = "24153ab3bb";
+var EXPECT_SERVER = "b7dde0223c";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
 var LITE = false;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
@@ -6458,9 +6458,9 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var byDay = {};
     ST.events.filter(function (e) { return !e.cancelled && e.date >= a && e.date <= b; }).forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     var lastM = '';
-    // 次の練習の当番（かごを持ち帰る人）
-    var pracAll = ST.events.filter(function (e) { return !e.cancelled && !isRace(e) && e.date >= a; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; });
-    var nextDuty = function (date) { var nx = pracAll.filter(function (e) { return e.date > date; })[0]; var du = nx && dutyOf(nx.key); return du && du.length ? du.map(function (x) { return rosterFam(x.fam); }).join('・') : ''; };
+    // 次の当番（かごを持ち帰る人）：練習・大会どちらでも、次の日の当番（大会はメイン）
+    var allEv = ST.events.filter(function (e) { return !e.cancelled && e.date >= a; }).sort(function (x, y) { return x.date < y.date ? -1 : 1; });
+    var nextDuty = function (date) { var nx = allEv.filter(function (e) { return e.date > date && dutyOf(e.key).length; })[0]; var du = nx && dutyOf(nx.key); return du && du.length ? rosterFam(du[0].fam) : ''; };
     var hm = function (t) { return String(t || '').replace(/^0/, ''); };
     var shortPlace = function (pl) { return String(pl || '').replace('小学校', '小').replace('グラウンド', 'G').replace('市営陸上競技場', '陸上競技場'); };
     return Object.keys(byDay).sort().map(function (ds) {
@@ -6469,11 +6469,13 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       var det = (race && race.detail) || {}, mm = String(+ds.slice(5, 7));
       var info = race ? race.title + (det.meetTime || det.meetPlace ? '　集合 ' + [hm(det.meetTime), shortPlace(det.meetPlace || race.place)].filter(Boolean).join(' ') : race.place ? '　' + shortPlace(race.place) : '')
         : [e.start && e.start !== '終日' ? hm(e.start) + '〜' + hm(e.end) : '', shortPlace(e.place), e.title && !/^(通常)?練習$/.test(e.title) ? e.title : ''].filter(Boolean).join(' ');
-      var r = { m: mm !== lastM ? mm : '', d: String(+ds.slice(8, 10)), w: WD[d(ds).getUTCDay()], who: who, note: info, kago: race ? '' : nextDuty(ds), who2: race ? (det.target || '全員') : '', race: !!race, past: ds < ST.today, month: mm, fams: du.map(function (x) { return x.fam; }) };
+      var r = { m: mm !== lastM ? mm : '', d: String(+ds.slice(8, 10)), w: WD[d(ds).getUTCDay()], who: who, note: info + (rosterMemo(e.key) ? '　' + rosterMemo(e.key) : ''), kago: nextDuty(ds), who2: race ? (det.target || '全員') : '', race: !!race, past: ds < ST.today, month: mm, fams: du.map(function (x) { return x.fam; }) };
       lastM = mm;
       return r;
     });
   }
+  /** 当番表の備考のメモ（予定ごと）。手続きの「当番表メモ」に残す */
+  function rosterMemo(key) { var t = taskOf(key, '当番表メモ', ''); return t && t.memo ? t.memo : ''; }
   /** この期間の当番の回数（家ごと）：「山本1・森2…」 */
   function rosterCount(rows) {
     var n = {}; rows.forEach(function (r) { r.fams.forEach(function (f) { n[f] = (n[f] || 0) + 1; }); });
@@ -6583,7 +6585,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
           return '<button type="button" class="dccand' + (x.on ? ' on' : '') + '" data-dcfam="' + esc(x.f.id) + '"><span class="main"><b>' + (x.on ? '✓ ' : '') + esc(x.f.label) + (x.on ? esc(roleTag(dutyOf(se.key).filter(function (y) { return y.fam === x.f.id; })[0] || {})) : '') + '</b>' + (/^TEST_/.test(x.f.id) ? ' <span class="pill p-gray">テスト</span>' : '') +
             '<span class="sub">今年度 <b>' + x.fy.length + '回</b>（済' + x.fy.filter(function (y) { return y.date < ST.today; }).length + '）・前回 ' + (x.r.last ? md(x.r.last) + '（' + diff(x.r.last, ST.today) + '日前）' : 'まだ') + (x.r.next ? '・次 ' + md(x.r.next) : '') + '</span>' +
             (x.warn.length ? '<span class="sub" style="color:var(--track)">⚠ ' + esc(x.warn.join('、')) + '</span>' : '') + '</span><span class="go">' + (x.on ? '外す' : '入れる') + '</span></button>';
-        }).join('') + '</div>' + (C.type === '大会' && dutyOf(se.key).length >= 2 ? '<button class="btn small ghost" type="button" data-rolesw="' + esc(se.key + '|' + dutyOf(se.key)[1].fam) + '">メインとサブを入れかえる（いまのメイン：' + esc(shortFam(dutyOf(se.key)[0].fam)) + '）</button>' : '') + '<button class="link" type="button" data-ev="' + se.key + '">予定のページを開く ›</button></section>';
+        }).join('') + '</div>' + (C.type === '大会' && dutyOf(se.key).length >= 2 ? '<button class="btn small ghost" type="button" data-rolesw="' + esc(se.key + '|' + dutyOf(se.key)[1].fam) + '">メインとサブを入れかえる（いまのメイン：' + esc(shortFam(dutyOf(se.key)[0].fam)) + '）</button>' : '') + '<div class="lbl">当番表の備考（メモ）</div><div class="row"><input id="dcMemo" style="flex:1" value="' + esc(rosterMemo(se.key)) + '" placeholder="例：かご当番は早めに来てください、雨天時は体育館"><button class="btn small" type="button" id="dcMemoSave">保存</button></div><div class="hint">配る用の当番表の「時間・場所／大会」の欄に、いっしょに出ます。</div>' +
+        '<button class="link" type="button" data-ev="' + se.key + '">予定のページを開く ›</button></section>';
     }
     // 家族ごとのまとめ
     var sum = ST.families.map(function (f) {
@@ -6604,6 +6607,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     on('[data-dcrange]', function () { C.range = this.dataset.dcrange; render(); });
     on('[data-dcsel]', function () { C.sel = C.sel === this.dataset.dcsel ? '' : this.dataset.dcsel; render(); if (C.sel) flashTo('dcPanel'); });
     bindRoleSwap();
+    on('#dcMemoSave', function () { call('setTask', { key: C.sel, kind: '当番表メモ', target: '', memo: val('dcMemo').trim().slice(0, 60) }); });
     on('[data-dcfam]', function () {
       var e = evByKey(C.sel), fam = this.dataset.dcfam, onn = dutyOf(e.key).every(function (x) { return x.fam !== fam; });
       quick('setDuty', { key: e.key, fam: fam, on: onn }, function (st) { st.duties = st.duties.filter(function (x) { return !(x.key === e.key && x.fam === fam); }); if (onn) st.duties.push({ key: e.key, date: e.date, type: dutyType(e), fam: fam, role: dutyType(e) === '大会' ? (st.duties.some(function (y) { return y.key === e.key && y.role !== 'サブ'; }) ? 'サブ' : 'メイン') : '' }); });

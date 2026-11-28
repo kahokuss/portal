@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "6a03688e80";
+var BUILD = "0470633ede";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "24153ab3bb";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -5938,6 +5938,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   /** 当番表の名前：名字だけ。同じ名字の家が2つ以上なら、子どもの名前の1文字目を（）で付ける（牧田(隼)） */
   // （役員ページだけ：rosterFam）
   // （役員ページだけ：rosterRows）
+  /** この期間の当番の回数（家ごと）：「山本1・森2…」 */
+  // （役員ページだけ：rosterCount）
   // （役員ページだけ：rosterName）
   /** PDF：A4たて。紙の当番表と同じ並び。行が多いときはページを分ける */
   // （役員ページだけ：rosterPdf）

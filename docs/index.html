@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "7adb73c1d1";
+var BUILD = "6a03688e80";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "24153ab3bb";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -5934,6 +5934,13 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // （役員ページだけ：fyDuties）
   var CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
   // （役員ページだけ：shortFam）
+  var ROSTER_NOTES = ['☆ 当番日に都合が悪い人は、本人が他の人に変更を依頼し、役員までお知らせください。', '★ 次の当番（かごを持ち帰る人）が、最後に忘れ物等を確認してから帰って頂くようお願いします。'];
+  /** 当番表の名前：名字だけ。同じ名字の家が2つ以上なら、子どもの名前の1文字目を（）で付ける（牧田(隼)） */
+  // （役員ページだけ：rosterFam）
+  // （役員ページだけ：rosterRows）
+  // （役員ページだけ：rosterName）
+  /** PDF：A4たて。紙の当番表と同じ並び。行が多いときはページを分ける */
+  // （役員ページだけ：rosterPdf）
   // （役員ページだけ：adminDutyCal）
   /** 当番表の文を読む：「2026-10-25,大会,海野・川辺(り)」「10/25 大会 海野・川辺(り)」など */
   // （役員ページだけ：parseDutyTable）

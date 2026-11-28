@@ -901,7 +901,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "7adb73c1d1";
+var BUILD = "6a03688e80";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "24153ab3bb";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -6444,6 +6444,67 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function fyDuties(fam, type) { var a = fyStart(), b = fyEnd(); return ST.duties.filter(function (x) { return x.fam === fam && x.type === type && x.date >= a && x.date <= b; }).sort(function (p, q) { return p.date < q.date ? -1 : 1; }); }
   var CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
   function shortFam(id) { return famName(id).replace(/（.*$/, ''); }
+  // ---- 保護者当番表（配る用）：いつもの紙の形。月・日・曜日・保護者名・備考・出場者。大会の日は黄色 ----
+  var ROSTER_NOTES = ['☆ 当番日に都合が悪い人は、本人が他の人に変更を依頼し、役員までお知らせください。', '★ 次の当番（かごを持ち帰る人）が、最後に忘れ物等を確認してから帰って頂くようお願いします。'];
+  /** 当番表の名前：名字だけ。同じ名字の家が2つ以上なら、子どもの名前の1文字目を（）で付ける（牧田(隼)） */
+  function rosterFam(id) {
+    var lab = famName(id), sur = lab.replace(/家?（.*$/, '').replace(/家$/, '');
+    var same = ST.families.filter(function (f) { return f.label.replace(/家?（.*$/, '').replace(/家$/, '') === sur; }).length;
+    var kid = (lab.match(/（([^）・]+)/) || [])[1] || '';
+    return same > 1 && kid ? sur + '(' + kid.replace(/^.*[\s　]/, '').charAt(0) + ')' : sur;
+  }
+  function rosterRows(fromMonth, months) {
+    var a = fromMonth + '-01', y = +fromMonth.slice(0, 4), m = +fromMonth.slice(5, 7) - 1 + months, b = addDays(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), -1);
+    var byDay = {};
+    ST.events.filter(function (e) { return !e.cancelled && e.date >= a && e.date <= b; }).forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
+    var lastM = '';
+    return Object.keys(byDay).sort().map(function (ds) {
+      var evs = byDay[ds], race = evs.filter(isRace)[0], e = race || evs[0], du = dutyOf(e.key);
+      var who = du.length ? du.map(function (x) { return rosterFam(x.fam) + (x.role === 'サブ' ? '(サブ当番)' : ''); }).join('・') : race ? 'なし' : '';
+      var det = (race && race.detail) || {}, mm = String(+ds.slice(5, 7));
+      var r = { m: mm !== lastM ? mm : '', d: String(+ds.slice(8, 10)), w: WD[d(ds).getUTCDay()], who: who, note: race ? race.title : (e.title && !/^(通常)?練習$/.test(e.title) ? e.title : ''), who2: race ? (det.target || '全員') : '', race: !!race, month: mm };
+      lastM = mm;
+      return r;
+    });
+  }
+  function rosterName(from) { return (ST.club + '_保護者当番表_' + from).replace(/[\\/:*?"<>|\s]+/g, '_'); }
+  /** PDF：A4たて。紙の当番表と同じ並び。行が多いときはページを分ける */
+  function rosterPdf(from, rows, done) {
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return window.jspdf; }, function () {
+      var W = 1190, H = 1684, font = '"Hiragino Sans","Noto Sans CJK JP","Noto Sans JP","Yu Gothic",sans-serif';
+      var X = [70, 130, 190, 260, 520, 960, 1120], rh = 34, per = Math.floor((H - 420) / rh), pages = [];
+      for (var p0 = 0; p0 < Math.max(1, rows.length); p0 += per) {
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d');
+        c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+        var tx = function (t, x, y, o) { o = o || {}; c.font = (o.bold ? 'bold ' : '') + (o.size || 19) + 'px ' + font; c.fillStyle = o.color || '#111'; c.textAlign = o.align || 'center'; var s0 = String(t || ''); if (o.max) while (s0.length > 1 && c.measureText(s0).width > o.max) s0 = s0.slice(0, -1); c.fillText(s0, x, y); c.textAlign = 'left'; };
+        var ln = function (x1, y1, x2, y2, w) { c.strokeStyle = '#222'; c.lineWidth = w || 1; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+        tx(ST.club + '保護者当番表', W / 2, 110, { bold: true, size: 34 });
+        var y0 = 150, part = rows.slice(p0, p0 + per);
+        c.fillStyle = '#f2f2f2'; c.fillRect(X[0], y0, X[6] - X[0], rh);
+        ['月', '日', '曜日', '保護者名', '備　考', '出場者'].forEach(function (h, i) { tx(h, (X[i] + X[i + 1]) / 2, y0 + 24, { bold: true }); });
+        var y = y0 + rh, top = y0;
+        part.forEach(function (r, k) {
+          if (r.race) { c.fillStyle = '#fff200'; c.fillRect(X[1], y, X[6] - X[1], rh); }
+          if (r.m) { if (k) ln(X[0], y, X[6], y, 2); tx(r.m, (X[0] + X[1]) / 2, y + 24, { bold: true }); }
+          tx(r.d, (X[1] + X[2]) / 2, y + 24); tx(r.w, (X[2] + X[3]) / 2, y + 24, { color: r.w === '日' ? '#c00' : r.w === '土' ? '#0050b0' : '#111' });
+          tx(r.who, (X[3] + X[4]) / 2, y + 24, { bold: r.race, max: X[4] - X[3] - 10, size: r.who.length > 12 ? 16 : 19 });
+          tx(r.note, (X[4] + X[5]) / 2, y + 24, { bold: true, max: X[5] - X[4] - 10 });
+          tx(r.who2, (X[5] + X[6]) / 2, y + 24, { bold: true, max: X[6] - X[5] - 10 });
+          y += rh; ln(X[1], y, X[6], y);
+        });
+        ln(X[0], top, X[6], top, 2); ln(X[0], top + rh, X[6], top + rh, 2); ln(X[0], y, X[6], y, 2);
+        X.forEach(function (x, i) { ln(x, top, x, y, i === 0 || i === 6 ? 2 : 1); });
+        var ny = y + 60;
+        tx(ROSTER_NOTES[0], X[0], ny, { align: 'left', size: 20 }); ln(X[0], ny + 6, X[0] + c.measureText(ROSTER_NOTES[0]).width, ny + 6);
+        tx(ROSTER_NOTES[1], X[0], ny + 36, { align: 'left', size: 20, color: '#d00000' });
+        tx('作成 ' + md(ST.today) + (rows.length > per ? '　' + (pages.length + 1) + '/' + Math.ceil(rows.length / per) : ''), X[6], H - 40, { align: 'right', size: 16, color: '#888' });
+        pages.push(cv);
+      }
+      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+      pages.forEach(function (cv, i) { if (i) doc.addPage(); doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 595.28, 841.89); });
+      done(doc.output('blob'));
+    }, function () { S.toast = '⚠ PDFをつくる部品を読み込めませんでした'; S.toastErr = true; render(); });
+  }
   function adminDutyCal() {
     var C = S.dc || (S.dc = { month: ST.today.slice(0, 7), type: '練習', sel: '', per: 1 });
     C.per = C.type === '大会' ? 2 : 1; // 練習当番は1家族、大会当番はメインとサブの2家族
@@ -6476,7 +6537,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     }
     h += '</div><div class="dcauto"><div class="lbl">空いている当番を自動で埋める</div>' +
       '<div class="choice sm">' + RANGES.map(function (x) { return '<button type="button" data-dcrange="' + x[0] + '" aria-pressed="' + (x === R) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="row"><button class="btn" type="button" id="dcAuto"' + (empty ? '' : ' disabled') + '>' + (empty ? '空き ' + empty + '件を自動で埋める' : '空きはありません') + '</button><button class="btn small ghost noprint" type="button" id="dcPrint">印刷</button></div>' + (why ? '<div class="toast">' + why + '</div>' : '') +
+      '<div class="row"><button class="btn" type="button" id="dcAuto"' + (empty ? '' : ' disabled') + '>' + (empty ? '空き ' + empty + '件を自動で埋める' : '空きはありません') + '</button><button class="btn small ghost noprint" type="button" id="dcPrint">印刷</button></div>' +
+      '<div class="lbl">🖨 保護者当番表（配る用）</div><div class="sub">表示している月から2か月分を、いつもの当番表の形（月・日・曜日・保護者名・備考・出場者、大会は黄色）でつくります。</div>' +
+      (IN_LINE ? '<div class="toast err">LINEの中ではファイルを保存できません。<a class="btn small" style="text-decoration:none" href="' + esc(extUrl('dutycal')) + '">🌐 Chromeなどで開く</a></div>' : '') +
+      '<div class="row"><button class="btn small" type="button" data-roster="pdf">📄 PDF</button>' + (navigator.share ? '<button class="btn small ghost" type="button" data-roster="share">📤 PDFをLINEで送る</button>' : '') + '<button class="btn small ghost" type="button" data-roster="xlsx">📗 Excel</button></div>' + (why ? '<div class="toast">' + why + '</div>' : '') +
       '<div class="hint">今日から選んだ日までの、当番が足りない' + C.type + 'に、1回1家族ずつ、<b>回数が少ない家族から順番に</b>入れます（同じ回数なら前回から日がたっている家族が先）。交代で代わりに入った家族は後回し、代わってもらった家族は先になるので、交代の分は次の割り当てで調整されます。もう入っている当番は変えません。⇄ は交代を募集中。入れたあとも、予定を押せば入れかえられます。家族の名前の横の丸数字は、今年度の何回目か。</div></div></section>';
     // 選んだ予定：候補の家族
     var se = C.sel && evByKey(C.sel);
@@ -6524,6 +6588,17 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       if (confirm(md(R[2]) + 'までの、当番が足りない' + C.type + ' ' + empty + '件に、1回' + C.per + '家族ずつ順番に入れます。よろしいですか？')) call('autoDuty', { type: C.type, days: n2, per: C.per });
     });
     on('#dcPrint', function () { window.print(); });
+    on('[data-roster]', function () {
+      var kind = this.dataset.roster, from = C.month, rows = rosterRows(from, 2);
+      if (kind === 'pdf') return rosterPdf(from, rows, function (blob) { saveBlob(blob, rosterName(from) + '.pdf'); });
+      if (kind === 'share') return rosterPdf(from, rows, function (blob) { var file = new File([blob], rosterName(from) + '.pdf', { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: '保護者当番表' }).catch(function () {}); else saveBlob(blob, file.name); });
+      loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', function () { return window.XLSX; }, function () {
+        var aoa = [[ST.club + '保護者当番表'], [], ['月', '日', '曜日', '保護者名', '備考', '出場者']].concat(rows.map(function (r) { return [r.m, r.d, r.w, r.who, r.note, r.who2]; })).concat([[], [ROSTER_NOTES[0]], [ROSTER_NOTES[1]]]);
+        var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [4, 4, 5, 22, 44, 10].map(function (w) { return { wch: w }; });
+        var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '当番表');
+        saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), rosterName(from) + '.xlsx');
+      }, function () { S.toast = '⚠ Excelをつくる部品を読み込めませんでした'; S.toastErr = true; render(); });
+    });
     bindDutyFlow();
     on('[data-dcgo]', function () { S.admin = this.dataset.dcgo; S.toast = ''; render(); window.scrollTo(0, 0); });
   }

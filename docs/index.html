@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "3fcf011a44";
+var BUILD = "aded4f42d1";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "16dcbb33a3";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -2682,7 +2682,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
   function eventEditCard(e) {
     var st = e.start === '終日' ? '' : e.start.replace(/^0/, ''), en = (e.end || '').replace(/^0/, '');
-    return '<section class="card"><h2>予定を直す<small>役員</small></h2><form class="f" id="evEdit"><label>タイトル<input id="ee-title" value="' + esc(e.title) + '"></label>' +
+    return '<section class="card" id="secEvEdit"><h2>予定を直す<small>役員</small></h2><form class="f" id="evEdit"><label>タイトル<input id="ee-title" value="' + esc(e.title) + '"></label>' +
       '<div class="two"><label>日付<input type="date" id="ee-date" value="' + e.date + '"></label><label>場所<input id="ee-place" value="' + esc(e.place || '') + '"></label></div>' +
       placeQuick(e) +
       '<div class="two"><label>始まり<input id="ee-start" inputmode="numeric" placeholder="1700 → 17:00" value="' + esc(st) + '"></label><label>終わり<input id="ee-end" inputmode="numeric" value="' + esc(en) + '"></label></div>' +

@@ -3028,7 +3028,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
   function eventEditCard(e) {
     var st = e.start === '終日' ? '' : e.start.replace(/^0/, ''), en = (e.end || '').replace(/^0/, '');
-    return '<section class="card"><h2>予定を直す<small>役員</small></h2><form class="f" id="evEdit"><label>タイトル<input id="ee-title" value="' + esc(e.title) + '"></label>' +
+    return '<section class="card" id="secEvEdit"><h2>予定を直す<small>役員</small></h2><form class="f" id="evEdit"><label>タイトル<input id="ee-title" value="' + esc(e.title) + '"></label>' +
       '<div class="two"><label>日付<input type="date" id="ee-date" value="' + e.date + '"></label><label>場所<input id="ee-place" value="' + esc(e.place || '') + '"></label></div>' +
       placeQuick(e) +
       '<div class="two"><label>始まり<input id="ee-start" inputmode="numeric" placeholder="1700 → 17:00" value="' + esc(st) + '"></label><label>終わり<input id="ee-end" inputmode="numeric" value="' + esc(en) + '"></label></div>' +
@@ -6247,8 +6247,18 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       (places('練習').length ? '<div class="quick">' + places('練習').map(function (x) { return '<button type="button" data-pplace="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
       '<button class="btn" type="submit">' + (P.dates.length ? P.dates.length + '日分をカレンダーに入れる' : '日にちを選んでください') + '</button>' +
       '<div class="hint">選んだ日にちが、クラブのGoogleカレンダーとポータルに入ります。大会は「大会・記録会をつくる」からどうぞ。たくさんの予定をPCで入れるときは「スプレッドシートで入れる」が便利です。</div></form></section>';
+    // この月の練習：直す・中止・消す
+    var monPr = ST.events.filter(function (e) { return !isRace(e) && e.date.slice(0, 7) === P.month; });
+    h += '<section class="card" id="pracList"><h2>' + m + '月の練習<small>直す・中止・消す</small></h2>' + (monPr.length ? '<div class="list">' + monPr.map(function (e) {
+      return '<div class="between"><span><b>' + md(e.date) + '</b> ' + esc(e.start && e.start !== '終日' ? e.start.replace(/^0/, '') + '〜' + String(e.end || '').replace(/^0/, '') : '') + (e.cancelled ? ' <span class="pill p-gray">中止</span>' : '') + '<br><span class="sub">' + esc([e.title, e.place].filter(Boolean).join('・')) + (dutyOf(e.key).length ? '・当番 ' + esc(dutyText(e.key)) : '') + '</span></span>' +
+        (e.date < ST.today ? '<span class="sub">済</span></div>' : '<span class="row nowrap">' + (e.cancelled ? '' : '<button class="btn small ghost" type="button" data-pedit="' + e.key + '">直す</button><button class="btn small ghost" type="button" data-pcancel="' + e.key + '">中止</button>') + '<button class="icon-btn" type="button" data-pdel="' + e.key + '" aria-label="消す" title="まちがえて入れた練習を消す">×</button></span></div>');
+    }).join('') + '</div>' : '<div class="sub">この月の練習はまだありません。</div>') +
+      '<div class="hint"><b>直す</b>：時刻・場所・日付を直す（その練習のページが開きます）。<b>中止</b>：雨などで中止（ポータルに「中止」と残り、カレンダーからは消えます）。<b>×</b>：まちがえて入れた練習を消す（当番もいっしょに消えます）。</div></section>';
     view.innerHTML = h;
     bindBack();
+    on('[data-pedit]', function () { var k2 = this.dataset.pedit; goTo({ ev: k2 }); setTimeout(function () { flashTo('secEvEdit'); }, 30); });
+    on('[data-pcancel]', function () { var e = evByKey(this.dataset.pcancel); if (e && confirm(md(e.date) + '「' + e.title + '」を中止にしますか？')) call('cancelEvent', { key: e.key }); });
+    on('[data-pdel]', function () { var e = evByKey(this.dataset.pdel); if (e && confirm(md(e.date) + '「' + e.title + '」を消します（まちがえて入れたとき）。当番も消えます。よろしいですか？')) call('deleteEvent', { key: e.key, force: true }); });
     function keep() { P.start = val('pr-start'); P.end = val('pr-end'); P.title = val('pr-title'); P.place = val('pr-place'); }
     on('[data-mon]', function () { keep(); var t = new Date(Date.UTC(y, m - 1 + +this.dataset.mon, 1)); P.month = t.toISOString().slice(0, 7); render(); });
     on('[data-day]', function () { keep(); var ds = this.dataset.day, i = P.dates.indexOf(ds); if (i >= 0) P.dates.splice(i, 1); else P.dates.push(ds); render(); });

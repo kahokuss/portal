@@ -3038,7 +3038,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
   /** 場所の候補（同じ種類の予定でよく使う場所 → ほかの場所）。押すと場所に入る */
   function placeQuick(e) {
-    var list = places(dutyType(e)).concat(places()).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 8);
+    var list = dutyType(e) === '練習' ? PRACTICE_PLACES.slice() : places(dutyType(e)).concat(places()).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 8);
     if (!list.length) return '';
     return '<div class="lbl">場所の候補</div><div class="quick">' + list.map(function (x) { return '<button type="button" data-eeplace="' + esc(x) + '" aria-pressed="' + (x === e.place) + '">' + esc(x) + '</button>'; }).join('') + '</div>';
   }
@@ -6222,7 +6222,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
 
   // ---- 管理：予定をつくる・当番表・休みの通知・スプレッドシート ----
+  /** 練習の場所は、この4つから選ぶ */
+  var PRACTICE_PLACES = ['河北小学校 グラウンド', '河北小学校 体育館', '倉吉市営陸上競技場', '総産グラウンド'];
   function places(type) {
+    if (type === '練習') return PRACTICE_PLACES.slice();
     var seen = {}, out = [];
     ST.events.slice().reverse().forEach(function (e) { if (e.place && (type ? dutyType(e) === type : true) && !seen[e.place]) { seen[e.place] = 1; out.push(e.place); } });
     return out.slice(0, 6);

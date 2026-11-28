@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "aded4f42d1";
+var BUILD = "747713a7ee";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "16dcbb33a3";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -2692,7 +2692,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
   /** 場所の候補（同じ種類の予定でよく使う場所 → ほかの場所）。押すと場所に入る */
   function placeQuick(e) {
-    var list = places(dutyType(e)).concat(places()).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 8);
+    var list = dutyType(e) === '練習' ? PRACTICE_PLACES.slice() : places(dutyType(e)).concat(places()).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 8);
     if (!list.length) return '';
     return '<div class="lbl">場所の候補</div><div class="quick">' + list.map(function (x) { return '<button type="button" data-eeplace="' + esc(x) + '" aria-pressed="' + (x === e.place) + '">' + esc(x) + '</button>'; }).join('') + '</div>';
   }
@@ -5856,7 +5856,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
 
   // ---- 管理：予定をつくる・当番表・休みの通知・スプレッドシート ----
+  /** 練習の場所は、この4つから選ぶ */
+  var PRACTICE_PLACES = ['河北小学校 グラウンド', '河北小学校 体育館', '倉吉市営陸上競技場', '総産グラウンド'];
   function places(type) {
+    if (type === '練習') return PRACTICE_PLACES.slice();
     var seen = {}, out = [];
     ST.events.slice().reverse().forEach(function (e) { if (e.place && (type ? dutyType(e) === type : true) && !seen[e.place]) { seen[e.place] = 1; out.push(e.place); } });
     return out.slice(0, 6);

@@ -410,6 +410,9 @@ async function openPortal(browser, gas, userId, name) {
       await p.click('[data-et="手続き"]');
       const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
       await p.setInputFiles('[data-upl="プログラム|"]', { name: 'program.png', mimeType: 'image/png', buffer: png });
+      // 写真は見えるところに来てから読み込む（人と同じように、その手続きまで動かす）
+      await p.waitForSelector('[data-flabel="プログラム"] .thumb', { state: 'attached' });
+      await p.$eval('[data-flabel="プログラム"] .thumb', (el) => el.scrollIntoView());
       await p.waitForSelector('.card:not(.folded) .thumb img[src^="data:image"]');
       const prog = gas.rows('手続き').find((t) => t['種類'] === 'プログラム');
       assert.strictEqual(prog['状態'], '済');

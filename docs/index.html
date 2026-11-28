@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "747713a7ee";
+var BUILD = "fe0af91eb6";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "16dcbb33a3";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -1794,6 +1794,11 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     return out;
   }
   /** 大会への申込み：鳥取陸協は東部が NANS21V（Web）か Excel、中部・西部は Excel（メール）。Excel用のコピーは使える。様式への書き込み・CSVは準備中 */
+  /** 申込ファイル（主催者にメールで送る Excel・CSV）：No・氏名・学年・性別・種目・部・申込記録・所属 */
+  var ENTRY_HEAD = ['No', '氏名', '学年', '性別', '種目', '部', '申込記録（自己ベスト）', '所属'];
+  // （役員ページだけ：entryFileRows）
+  // （役員ページだけ：entryFileCard）
+  // （役員ページだけ：bindEntryFile）
   function applyRows(e) {
     var rows = [];
     ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加'; }).sort(byGrade).forEach(function (k) {
@@ -3610,7 +3615,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function tasksHtml(e) {
     var man = canManage(e.key), det = e.detail || {}, steps = [];
     var tdone = function (kind) { return !!(taskOf(e.key, kind, '') || {}).done; };
-    steps.push({ label: 'エントリー', html: taskCard(e, 'エントリー控え', 'エントリーの提出', '申込書やWeb申込の完了画面を写真で残しておくと安心です。', man), done: tdone('エントリー控え') });
+    steps.push({ label: 'エントリー', html: taskCard(e, 'エントリー控え', 'エントリーの提出', '申込書やWeb申込の完了画面を写真で残しておくと安心です。', man) + (man && !LITE ? entryFileCard(e) : ''), done: tdone('エントリー控え') });
     var joined = ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加'; }), paid = joined.filter(function (k) { return entryOf(e.key, k.name).paid; });
     if (det.fee) {
       steps.push({ label: '集金', done: joined.length > 0 && paid.length === joined.length, html: '<section class="card"><h2>参加費の集金' + (paid.length === joined.length && joined.length ? '<span class="pill p-ok">済</span>' : '<span class="pill p-warn">' + paid.length + '/' + joined.length + '人</span>') + '</h2>' +
@@ -3705,7 +3710,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     });
   }
   function bindTasks(e) {
-    bindRemind(e); bindPaid(e);
+    bindRemind(e); bindPaid(e); if (!LITE) bindEntryFile(e);
     on('[data-hand]', function () { var amt = +this.dataset.hand; if (confirm(yen(amt) + ' を大会当番（' + (dutyText(e.key) || '未定') + '）に渡しましたか？')) call('setTask', { key: e.key, kind: '参加費の受け渡し', target: '', done: true, memo: md(ST.today) + ' ' + yen(amt) + ' を ' + (dutyText(e.key) || '大会当番') + ' に渡しました' }); });
     on('[data-handundo]', function () { if (confirm('「渡した」を取り消しますか？')) call('setTask', { key: e.key, kind: '参加費の受け渡し', target: '', done: false, memo: '' }); });
     bindPay(e);

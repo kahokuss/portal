@@ -1184,6 +1184,11 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (unread.length) out.push({ ic: '📢', hot: unread.some(function (n) { return n.important; }), t: '新しいお知らせ ' + unread.length + '件', s: esc(unread[0].title), a: 'data-todo="notices"', order: unread.some(function (n) { return n.important; }) ? 0 : 50 });
     var du = myDuties()[0], dE = du && evByKey(du.key);
     if (dE && diff(ST.today, dE.date) <= 7) out.push({ ic: '🙋', hot: diff(ST.today, dE.date) <= 1, t: md(dE.date) + ' ' + esc(du.type) + '当番', s: esc(dE.title), a: 'data-goto="' + dE.key + '|secDuty"', order: diff(ST.today, dE.date) });
+    // 終わった大会（2週間以内）：わが家の子の記録がまだなら「記録を入れる」
+    ST.events.filter(function (e) { return isRace(e) && !e.cancelled && e.date <= ST.today && e.date >= addDays(ST.today, -14); }).forEach(function (e) {
+      var miss = ST.me.children.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加' && !ST.results.some(function (r) { return r.key === e.key && r.child === k.name; }); });
+      if (miss.length) out.push({ ic: '🏅', hot: false, t: esc(e.title) + 'の記録を入れる', s: miss.map(function (k) { return esc(k.name); }).join('・') + '　「結果」から、わが家の子の記録を入れてください', a: 'data-gores="' + e.key + '"', order: 40 });
+    });
     return out.sort(function (a, b) { return a.order - b.order; });
   }
   function todoCard() {
@@ -1659,6 +1664,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     bindSwap();
     on('[data-ev]', function () { S.tab = 'events'; S.event = this.dataset.ev; S.etab = '概要'; S.toast = ''; render(); window.scrollTo(0, 0); });
     on('[data-entry]', function () { S.tab = 'events'; S.event = this.dataset.entry; S.etab = 'エントリー'; S.toast = ''; render(); window.scrollTo(0, 0); });
+    on('[data-gores]', function () { S.tab = 'events'; S.event = this.dataset.gores; S.etab = '結果'; S.toast = ''; render(); window.scrollTo(0, 0); });
     on('[data-gott]', function () { S.tab = 'events'; S.event = this.dataset.gott; S.etab = 'タイムテーブル'; S.ttf = ''; S.toast = ''; render(); window.scrollTo(0, 0); });
     on('[data-tab]', function () { go(this.dataset.tab); });
     bindGoto();
@@ -5787,6 +5793,13 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         '<label>メモ（なくてもOK）<input id="rs-memo" placeholder="例：自己ベスト！、向かい風" value="' + esc(R.memo || '') + '"></label>' +
         '<button class="btn" type="submit">記録する</button><div class="hint">走る種目は「15.21」「1:01.27」、跳ぶ・投げる種目は「3m20」のように入れると、自己ベストを自動で出します。</div></form></section>';
     }
+    if (canManage(e.key) && !LITE && e.date <= ST.today) {
+      // 記録係：記録がまだの子（保護者に入れてもらう）
+      var noRes = ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加' && !ST.results.some(function (r) { return r.key === e.key && r.child === k.name; }); }).map(function (k) { return k.name; });
+      h += '<section class="card"><h2>🏅 記録の入力<small>' + (ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加'; }).length - noRes.length) + '人 入力ずみ</small></h2>' +
+        '<div class="sub">記録は、保護者が「結果」から自分の子の分を入れられます。まだの家に声をかけて、記録係は確かめて直すだけにしましょう。</div>' +
+        remindBox(e, '結果入力催促', noRes, '🏅 ' + e.title + '（' + md(e.date) + '）おつかれさまでした！\n記録の入力をお願いします。\nまだの方：' + noRes.join('、') + '\nポータルの「予定・大会」→ この大会 →「結果」から、自分の子の記録を入れられます👇\n' + HOME_URL) + '</section>';
+    }
     if (canManage(e.key) && !LITE) h += resPasteCard(e);
     // 種目ごとにまとめる（リレーは区の順、ほかは順位・記録の順）。わが家の子は色をつける
     var byRace = {}, order = eventRaces(e);
@@ -5875,7 +5888,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var h = '<section class="card" id="resPaste"><h2>速報・リザルトを貼り付けて入れる<small>役員</small></h2>' +
       '<div class="sub">1行に1件：<b>種目 | 名前 | 記録 | 順位 | メモ</b>（順位・メモはなくてもOK）。エクセルからコピーした表（タブ区切り）もそのまま貼れます。</div>' +
       '<label class="fld"><textarea id="rpIn" rows="5" placeholder="クロカンリレー（男子） | 山田 たろう | 3:06 | 14 | 1区&#10;800m | 佐藤 さくら | 4:02 | 6">' + esc(P.text) + '</textarea></label>' +
-      '<button class="btn small ghost" type="button" id="rpRead" style="justify-self:start">読み取る</button>';
+      '<div class="row"><button class="btn small ghost" type="button" id="rpRead">読み取る</button><button class="btn small ghost" type="button" id="rpAi">🤖 AIへのお願い文をコピー</button></div>' +
+      '<details class="hint"><summary>写真やPDFのリザルトから入れるには（AIアプリを使う）</summary><ol style="margin:4px 0 0;padding-left:1.4em;line-height:1.8"><li>「AIへのお願い文をコピー」を押す</li><li>スマホの ChatGPT や Gemini のアプリ（無料でOK）を開き、お願い文を貼って、リザルトの写真やPDFを付けて送る</li><li>返ってきた文を長押しでコピーして、上の欄に貼り「読み取る」</li><li>下に出た一覧を確かめて「入れる」</li></ol></details>';
     if (P.rows) {
       var ok = P.rows.filter(function (r) { return r.kid && !r.dup; });
       h += '<div class="list">' + P.rows.map(function (r) {
@@ -5890,6 +5904,12 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var ta = document.getElementById('rpIn');
     if (!ta) return;
     ta.addEventListener('input', function () { S.rpRes = S.rpRes && S.rpRes.key === e.key ? S.rpRes : { key: e.key, text: '', rows: null }; S.rpRes.text = this.value; });
+    on('#rpAi', function () {
+      var names = ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加'; }).map(function (k) { return k.name; });
+      copyText('この陸上大会のリザルト（写真・PDF）から、' + ST.club + 'の選手の結果だけを抜き出してください。\n' + (names.length ? '選手：' + names.join('、') + '\n' : '') +
+        '1行に1件で「種目 | 名前 | 記録 | 順位 | メモ」の形にしてください（例：100m（3年男子） | 山田 たろう | 15.21 | 3 | 予選1組）。\n' +
+        '記録は、走る種目は「15.21」「3:05.12」、跳ぶ・投げる種目は「3m20」の形。順位がなければ空、メモには組やラウンドを。見出しや説明は書かず、その行だけを出してください。');
+    });
     on('#rpRead', function () { S.rpRes = { key: e.key, text: ta.value, rows: parseResPaste(e, ta.value) }; render(); flashTo('resPaste'); });
     on('#rpGo', function () {
       var steps = S.rpRes.rows.filter(function (r) { return r.kid && !r.dup; }).map(function (r) { return { key: e.key, child: r.kid.name, race: r.race, round: '', record: r.record, place: r.place, memo: r.memo, kind: '公式' }; });

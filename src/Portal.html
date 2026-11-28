@@ -5873,7 +5873,38 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
   // ---- 速報・リザルトを貼り付けて、まとめて結果に入れる（役員・当番） ----
   // 1行に1件：「種目 | 名前 | 記録 | 順位 | メモ」（| のかわりにタブでもOK）。順位・メモはなくてもよい
+  /**
+   * ページまるごとの文（Googleレンズ・Geminiのカメラ・iPhoneの「テキスト認識」でコピーしたもの）から、名簿の子の行だけ拾う。
+   * 種目・ラウンドは見出しの行（「小学女子800m」「決勝」）から。その子の行の頭の数字が順位、行の中の「2:51.21」「15.21」「3m20」が記録
+   */
+  var RACE_HEAD = /(\d[x×]\d{2,3}mR?|\d{2,5}m(?:H|ハードル)?|走り?幅跳び?|走り?高跳び?|ジャベ(?:リック)?ボール投げ?|ボール投げ?|クロカンリレー|駅伝|リレー)/;
+  function parseFreeResult(e, text) {
+    var race = '', round = '', rows = [], seen = {};
+    var kids = ST.kids.slice().sort(function (a, b) { return normName(b.name).length - normName(a.name).length; });
+    toHalf(String(text || '')).split(/\n/).forEach(function (raw) {
+      var line = raw.replace(/(\d)\s*([:.])\s*(\d)/g, '$1$2$3').replace(/(\d)\s*m\s*(\d\d)/g, '$1m$2');
+      var flat = normName(line).replace(/[（(][1-6][)）]/g, '');
+      var kid = kids.filter(function (k) { return normName(k.name).length >= 2 && flat.indexOf(normName(k.name)) >= 0; })[0];
+      if (!kid) {
+        // 見出し：種目・ラウンド
+        var rm = line.match(RACE_HEAD); if (rm && !/\d{1,2}:\d{2}|\d{1,2}\.\d{2}/.test(line)) race = rm[1].replace(/走り幅跳び?/, '走幅跳').replace(/走り高跳び?/, '走高跳').replace('×', 'x');
+        var ro = line.match(/準決勝|予選|決勝|タイムレース/); if (ro) round = ro[0];
+        return;
+      }
+      var recs = line.match(/\d{1,2}:\d{2}\.\d{1,2}|\d{1,2}m\d{2}|\d{1,2}:\d{2}(?!\d)|\d{1,2}\.\d{2}(?!\d)/g) || [];
+      var rec = recs.length ? recs[recs.length - 1] : '';
+      var pl = (line.match(/^\s*(\d{1,2})(?!\d|[:.m])/) || [])[1] || '';
+      var k = kid.name + '|' + race + '|' + round;
+      if (seen[k]) return; seen[k] = 1;
+      var dup = ST.results.some(function (r) { return r.key === e.key && r.child === kid.name && canon(r.race) === canon(race) && r.record === rec; });
+      rows.push({ race: race || '（種目がわかりません）', name: kid.name, kid: race && rec ? kid : null, record: rec || '（記録が読めません）', place: pl, memo: round, dup: dup, free: true });
+    });
+    return rows;
+  }
   function parseResPaste(e, text) {
+    // 「|」やタブで区切っていない文は、ページまるごとの文として読む
+    var lines = String(text || '').split(/\n/).filter(function (l) { return l.trim(); });
+    if (lines.length && lines.filter(function (l) { return /[|｜\t]/.test(l); }).length < lines.length / 2) return parseFreeResult(e, text);
     return String(text || '').split(/\n/).map(function (line) {
       var c = line.split(/\s*[|｜\t]\s*/).map(function (x, i) { return (i === 0 || i === 4 ? x : toHalf(x)).trim(); });
       if (c.length < 3 || !c[0] || !c[1] || !c[2]) return null;
@@ -5889,12 +5920,13 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       '<div class="sub">1行に1件：<b>種目 | 名前 | 記録 | 順位 | メモ</b>（順位・メモはなくてもOK）。エクセルからコピーした表（タブ区切り）もそのまま貼れます。</div>' +
       '<label class="fld"><textarea id="rpIn" rows="5" placeholder="クロカンリレー（男子） | 山田 たろう | 3:06 | 14 | 1区&#10;800m | 佐藤 さくら | 4:02 | 6">' + esc(P.text) + '</textarea></label>' +
       '<div class="row"><button class="btn small ghost" type="button" id="rpRead">読み取る</button><button class="btn small ghost" type="button" id="rpAi">🤖 AIへのお願い文をコピー</button></div>' +
+      '<div class="hint">📷 <b>リザルトの紙は、ページまるごと貼ってもOK</b>：Googleレンズ・Geminiのカメラ（Android）や、iPhoneのカメラの文字の読み取りで、ページの字をまるごとコピーして貼り、「読み取る」。名簿の子の行だけを拾い、種目・決勝などは見出しから読みます。</div>' +
       '<details class="hint"><summary>写真やPDFのリザルトから入れるには（AIアプリを使う）</summary><ol style="margin:4px 0 0;padding-left:1.4em;line-height:1.8"><li>「AIへのお願い文をコピー」を押す</li><li>スマホの ChatGPT や Gemini のアプリ（無料でOK）を開き、お願い文を貼って、リザルトの写真やPDFを付けて送る</li><li>返ってきた文を長押しでコピーして、上の欄に貼り「読み取る」</li><li>下に出た一覧を確かめて「入れる」</li></ol></details>';
     if (P.rows) {
       var ok = P.rows.filter(function (r) { return r.kid && !r.dup; });
       h += '<div class="list">' + P.rows.map(function (r) {
         return '<div class="between"><span' + (r.kid ? '' : ' style="color:var(--track)"') + '>' + esc(r.name) + ' <span class="sub">' + esc(r.race) + '</span> <b>' + esc(r.record) + '</b>' + (r.place ? ' <span class="sub">' + esc(r.place) + '位</span>' : '') + (r.memo ? ' <span class="sub">' + esc(r.memo) + '</span>' : '') + '</span>' +
-          (r.dup ? '<span class="pill p-gray">入力済み</span>' : r.kid ? '' : '<span class="pill p-warn">名簿にいない</span>') + '</div>';
+          (r.dup ? '<span class="pill p-gray">入力済み</span>' : r.kid ? '' : '<span class="pill p-warn">' + (r.free ? '読めないところがあります（手で入れてください）' : '名簿にいない') + '</span>') + '</div>';
       }).join('') + '</div>' +
         (ok.length ? '<button class="btn" type="button" id="rpGo">' + ok.length + '件を結果に入れる</button>' : '<div class="sub">入れられる行がありません。</div>');
     }

@@ -901,7 +901,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "c0ab0b374d";
+var BUILD = "f1896f7702";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "b7dde0223c";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -6769,7 +6769,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     document.getElementById('recFile').addEventListener('change', function () { if (this.files[0]) readTableFile(this.files[0], useRows); });
     document.getElementById('recForm').addEventListener('submit', function (x) {
       x.preventDefault(); keep();
-      useRows(R.paste.split(/\r?\n/).map(function (l) { return l.indexOf('\t') >= 0 ? l.split('\t') : l.indexOf(',') >= 0 && !/\s/.test(l.trim()) ? l.split(',') : toHalf(l).trim().split(/\s+/); }));
+      useRows(R.paste.split(/\r?\n/).map(function (l) { return l.indexOf('\t') >= 0 ? l.split('\t') : (l.match(/,/g) || []).length >= 2 ? l.split(',') : toHalf(l).trim().split(/\s+/); }));
     });
     on('#recSave', function () {
       var rows = R.preview.filter(function (r) { return ST.kids.some(function (k) { return k.name === r.child; }); }).map(function (r) { return Object.assign({}, r, { date: r.date || R.impDate, meet: r.meet || R.impMeet || '過去の記録' }); });
@@ -6809,18 +6809,28 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function parseRecordTable(rows) {
     var norm = function (x) { return toHalf(String(x === undefined || x === null ? '' : x)).trim(); };
     var findKid = function (n) { var t = norm(n).replace(/\s/g, ''); if (!t) return ''; var hit = ST.kids.filter(function (k) { return k.name.replace(/\s/g, '') === t; }); if (!hit.length) hit = ST.kids.filter(function (k) { return k.name.replace(/\s/g, '').indexOf(t) >= 0 || t.indexOf(k.name.replace(/\s/g, '')) >= 0; }); return hit.length === 1 ? hit[0].name : norm(n); };
-    var toDate = function (v) { var m = norm(v).match(/(\d{4})[\/.\-年](\d{1,2})[\/.\-月](\d{1,2})/); return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : ''; };
+    var toDate = function (v) { var m = norm(v).match(/(\d{4})[\/.\-年](\d{1,2})[\/.\-月](\d{1,2})/) || norm(v).match(/^(\d{4})(\d{2})(\d{2})$/); return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : ''; };
+    // 陸協の記録表の書き方（2.51.21 → 2:51.21、32.05m → 32m05）
+    var normRec = function (race, v) {
+      v = norm(v).replace(/\s/g, '');
+      if (/^\d{1,2}\.\d{2}\.\d{1,2}$/.test(v)) v = v.replace('.', ':');
+      var fm = v.match(/^(\d+)\.(\d{1,2})m$/); if (fm) v = fm[1] + 'm' + (fm[2].length === 1 ? fm[2] + '0' : fm[2]);
+      return v;
+    };
     rows = rows.map(function (r) { return r.map(norm); }).filter(function (r) { return r.some(Boolean); });
-    var hi = rows.findIndex(function (r) { return r.some(function (c) { return /^(名前|氏名|選手名?|なまえ)$/.test(c); }); });
+    var NAME_H = /^(名前|氏名|選手名?|なまえ|選手\/チーム|選手・チーム)$/;
+    var hi = rows.findIndex(function (r) { return r.some(function (c) { return NAME_H.test(c); }); });
     var out = [];
     if (hi >= 0) {
       var head = rows[hi], col = function (re) { return head.findIndex(function (c) { return re.test(c); }); };
-      var cN = col(/^(名前|氏名|選手名?|なまえ)$/), cR = col(/^種目$/), cV = col(/^(記録|タイム|ベスト|自己ベスト)$/), cD = col(/日付|年月日|日にち/), cM = col(/大会|場所|記録会/), cP = col(/^(順位|着順)$/), cRd = col(/^(ラウンド|予選決勝)$/), cMemo = col(/^(メモ|備考)$/);
+      var cN = col(NAME_H), cR = col(/^(競技)?種目$/), cW = col(/^風速?$/), cVen = col(/競技場|会場/), cV = col(/^(記録|タイム|ベスト|自己ベスト)$/), cD = col(/日付|年月日|日にち/), cM = col(/大会|場所|記録会|競技会/), cP = col(/^(順位|着順)$/), cRd = col(/^(ラウンド|予選決勝)$/), cMemo = col(/^(メモ|備考)$/);
       var skip = /^(No\.?|番号|学年|年|性別|男女|ふりがな|カナ|フリガナ|所属|チーム|備考|メモ)$/;
       rows.slice(hi + 1).forEach(function (r) {
         var child = findKid(r[cN]);
         if (!child) return;
-        if (cR >= 0 && cV >= 0) { if (r[cR] && r[cV]) out.push({ child: child, race: r[cR], record: r[cV], date: cD >= 0 ? toDate(r[cD]) : '', meet: cM >= 0 ? r[cM] : '', place: cP >= 0 ? r[cP] : '', round: cRd >= 0 ? r[cRd] : '', memo: cMemo >= 0 ? r[cMemo] : '' }); return; }
+        // 風速・競技場はメモに残す（記録一覧のPDFに出す）
+        var memo = [cMemo >= 0 ? r[cMemo] : '', cW >= 0 && r[cW] !== '' ? '風 ' + String(r[cW]).replace(/[‐−–]/g, '-') : '', cVen >= 0 && r[cVen] ? r[cVen] : ''].filter(Boolean).join('・');
+        if (cR >= 0 && cV >= 0) { if (r[cR] && r[cV]) out.push({ child: child, race: r[cR], record: normRec(r[cR], r[cV]), date: cD >= 0 ? toDate(r[cD]) : '', meet: cM >= 0 ? r[cM] : '', place: cP >= 0 ? r[cP] : '', round: cRd >= 0 ? r[cRd] : '', memo: memo }); return; }
         head.forEach(function (h, i) {
           if (i === cN || i === cD || i === cM || i === cP || i === cRd || !h || skip.test(h) || !r[i]) return;
           var v = r[i], dm = v.match(/[（(]\s*([^)）]+)[)）]/), date = dm ? toDate(dm[1]) || (function () { var m2 = dm[1].match(/(\d{1,2})[\/月](\d{1,2})/); return m2 ? ST.today.slice(0, 4) + '-' + pad(m2[1]) + '-' + pad(m2[2]) : ''; })() : (cD >= 0 ? toDate(r[cD]) : '');
@@ -6977,6 +6987,78 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (/高跳/.test(c)) return 2000; if (/幅跳/.test(c)) return 2100; if (/投/.test(c)) return 2200;
     return 3000;
   }
+  /**
+   * 記録一覧（種目ごと）：陸協の記録表と同じ中身（名前・記録・風速・大会名・競技場・年月日）を、種目ごとに区切って、よい順に。
+   * 風速・競技場は、記録のメモ（取り込んだときの「風 2.0・○○競技場」）から。2.0より強い追い風は「参考」
+   */
+  function bookData(X) {
+    var races = {}, relays = {};
+    var wind = function (m) { var w = String(m || '').match(/風\s*([+\-]?\d+(?:\.\d+)?)/); return w ? w[1] : ''; };
+    var venue = function (r) { var v = String(r.memo || '').split('・').filter(function (x) { return /競技場|公園|グラウンド|陸上|スタジアム/.test(x); })[0]; if (v) return v; var e = r.key && evByKey(r.key); return e ? e.place || '' : ''; };
+    ST.results.filter(function (r) { return X.kind === 'both' || r.kind === '公式'; }).forEach(function (r) {
+      var c = canon(r.race);
+      if (isRelay(r.race)) { var k = c + '|' + r.date + '|' + r.record; (relays[k] = relays[k] || { race: raceBase(r.race), r: r, names: [] }).names.push(r.child); return; }
+      var kid = ST.kids.filter(function (k) { return k.name === r.child; })[0]; if (!kid) return;
+      var g = (races[c] = races[c] || { race: raceBase(r.race).replace(/ジャベ(リック)?ボール投げ?.*$/, 'ジャベボール投'), c: c, best: {} });
+      var cur = g.best[r.child]; if (!cur || isBetter(r.race, r.record, cur.record)) g.best[r.child] = r;
+    });
+    var list = Object.keys(races).map(function (c) { var g = races[c]; g.rows = Object.keys(g.best).map(function (n) { var r = g.best[n], kid = ST.kids.filter(function (k) { return k.name === n; })[0]; return { r: r, kid: kid, wind: wind(r.memo), venue: venue(r) }; }).sort(function (a, b) { return isBetter(c, a.r.record, b.r.record) ? -1 : isBetter(c, b.r.record, a.r.record) ? 1 : 0; }); return g; })
+      .sort(function (a, b) { return raceRank(a.c) - raceRank(b.c); });
+    var rel = Object.keys(relays).map(function (k) { var x = relays[k]; return { race: x.race, r: x.r, names: x.names, venue: venue(x.r) }; }).sort(function (a, b) { return isBetter(a.r.race, a.r.record, b.r.record) ? -1 : 1; });
+    return { list: list, rel: rel };
+  }
+  function bookDate(ds) { var y = +String(ds).slice(0, 4), m = +String(ds).slice(5, 7), dd = +String(ds).slice(8, 10); if (!y) return ''; return 'R' + (y - 2018) + '.' + m + '.' + dd; }
+  function bestBookPdf(X, done) {
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return window.jspdf; }, function () {
+      var D = bookData(X), W = 1190, H = 1684, font = '"Hiragino Sans","Noto Sans CJK JP","Noto Sans JP","Yu Gothic",sans-serif', pages = [], c, y;
+      var X0 = [40, 80, 250, 300, 410, 470, 770, 1040, 1150], rh = 30, fy0 = fyOf(ST.today) + '-04-01';
+      var tx = function (t, x, yy, o) { o = o || {}; c.font = (o.bold ? 'bold ' : '') + (o.size || 17) + 'px ' + font; c.fillStyle = o.color || '#111'; c.textAlign = o.align || 'left'; var s0 = String(t == null ? '' : t); if (o.max) while (s0.length > 1 && c.measureText(s0).width > o.max) s0 = s0.slice(0, -1); c.fillText(s0, x, yy); c.textAlign = 'left'; };
+      var page = function () { var cv = document.createElement('canvas'); cv.width = W; cv.height = H; c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); pages.push(cv); y = 70;
+        tx(ST.club + '　ベスト記録一覧' + (X.kind === 'both' ? '（練習ふくむ）' : '（公式）'), W / 2, y, { bold: true, size: 30, align: 'center' }); y += 30;
+        tx(md(ST.today) + ' 時点　★＝今年度の記録　風の「参考」＝追い風2.0m/sより強い', W / 2, y, { size: 16, align: 'center', color: '#555' }); y += 30; };
+      var need = function (n) { if (y + n > H - 60) page(); };
+      var head = function (title, cols) {
+        need(rh * 3); c.fillStyle = '#2f5f9a'; c.fillRect(X0[0], y, X0[8] - X0[0], 34); tx(title, X0[0] + 12, y + 24, { bold: true, size: 20, color: '#fff' }); y += 34;
+        c.fillStyle = '#e8eef5'; c.fillRect(X0[0], y, X0[8] - X0[0], rh); cols.forEach(function (h, i) { if (h) tx(h, X0[i] + 6, y + 21, { bold: true, size: 15, color: '#2f5f9a' }); }); y += rh;
+      };
+      page();
+      D.list.forEach(function (g) {
+        head(g.race + '　' + g.rows.length + '人', ['順', '名前', '学年', '記録', '風', '大会名', '競技場', '年月日']);
+        g.rows.forEach(function (x, i) {
+          need(rh);
+          if (i % 2) { c.fillStyle = '#f7f9fb'; c.fillRect(X0[0], y, X0[8] - X0[0], rh); }
+          c.fillStyle = '#fff7b0'; c.fillRect(X0[3], y + 3, X0[4] - X0[3] - 6, rh - 6);
+          var w = x.wind, ref = w && +w > 2;
+          tx(i + 1, X0[0] + 10, y + 21, { color: '#555' });
+          tx(x.r.child, X0[1] + 6, y + 21, { bold: true, max: X0[2] - X0[1] - 10 });
+          tx(x.kid && x.kid.grade ? x.kid.grade + '年' : '', X0[2] + 6, y + 21, { color: '#555' });
+          tx(x.r.record + (x.r.date >= fy0 ? ' ★' : ''), X0[3] + 8, y + 21, { bold: true, size: 18 });
+          tx(w ? (+w > 0 && w.charAt(0) !== '+' ? '+' : '') + w + (ref ? ' 参考' : '') : '', X0[4] + 4, y + 21, { size: 14, color: ref ? '#c00' : '#555' });
+          tx(String(x.r.meet || '').replace(/^\d{4}-\d{2}-\d{2}\s*/, ''), X0[5] + 6, y + 21, { max: X0[6] - X0[5] - 10, size: 16 });
+          tx(x.venue, X0[6] + 6, y + 21, { max: X0[7] - X0[6] - 10, size: 15, color: '#444' });
+          tx(bookDate(x.r.date), X0[7] + 6, y + 21, { size: 15, color: '#444' });
+          y += rh; c.strokeStyle = '#e1e6ea'; c.beginPath(); c.moveTo(X0[0], y); c.lineTo(X0[8], y); c.stroke();
+        });
+        y += 18;
+      });
+      if (D.rel.length) {
+        head('リレー', ['順', '種目', '', '記録', '', '大会名・走順', '競技場', '年月日']);
+        D.rel.forEach(function (x, i) {
+          need(rh * 2);
+          tx(i + 1, X0[0] + 10, y + 21, { color: '#555' }); tx(x.race, X0[1] + 6, y + 21, { bold: true });
+          c.fillStyle = '#fff7b0'; c.fillRect(X0[3], y + 3, X0[4] - X0[3] - 6, rh - 6);
+          tx(x.r.record, X0[3] + 8, y + 21, { bold: true, size: 18 }); tx(String(x.r.meet || '').replace(/^\d{4}-\d{2}-\d{2}\s*/, ''), X0[5] + 6, y + 21, { max: X0[6] - X0[5] - 10, size: 16 });
+          tx(x.venue, X0[6] + 6, y + 21, { max: X0[7] - X0[6] - 10, size: 15, color: '#444' }); tx(bookDate(x.r.date), X0[7] + 6, y + 21, { size: 15, color: '#444' });
+          y += rh; tx(x.names.join('・'), X0[5] + 6, y + 18, { size: 14, color: '#555', max: X0[8] - X0[5] - 10 }); y += 24;
+          c.strokeStyle = '#e1e6ea'; c.beginPath(); c.moveTo(X0[0], y); c.lineTo(X0[8], y); c.stroke();
+        });
+      }
+      pages.forEach(function (cv, i) { c = cv.getContext('2d'); tx((i + 1) + ' / ' + pages.length, W / 2, H - 30, { size: 15, align: 'center', color: '#888' }); });
+      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+      pages.forEach(function (cv, i) { if (i) doc.addPage(); doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 595.28, 841.89); });
+      done(doc.output('blob'));
+    }, function () { S.toast = '⚠ PDFをつくる部品を読み込めませんでした'; S.toastErr = true; render(); });
+  }
   function exportTitle(X) { var ev = X.scope !== 'all' && evByKey(X.scope); return ST.club + ' ' + (ev ? ev.title + ' エントリー（ベスト記録）' : 'ベスト記録一覧') + (X.kind === 'both' ? '（練習ふくむ）' : '（公式）'); }
   /** LINEの中のブラウザ（ファイルの保存ができない）。外のブラウザで開くURL（LINEの openExternalBrowser） */
   var IN_LINE = /\bLine\//i.test(navigator.userAgent || '');
@@ -7026,7 +7108,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       '<div class="lbl">並べ方</div><div class="choice sm"><button type="button" data-xo="name" aria-pressed="' + (X.sort === 'name') + '">学年・名前順（エントリー用）</button><button type="button" data-xo="race" aria-pressed="' + (X.sort === 'race') + '">種目ごと・よい順（報告用）</button></div>' +
       (IN_LINE ? '<div class="toast err">LINEの中では、ファイルを保存できません。<a class="btn small" style="text-decoration:none" href="' + esc(extUrl('export')) + '">🌐 Chromeなどで開いて書き出す</a><div class="sub">開いたブラウザで、はじめの1回だけ「LINEでログイン」を押してください。</div></div>' : '') +
       '<div class="row"><button class="btn small" type="button" id="xCopy">📋 表をコピー（Excel・スプレッドシートに貼れる）</button></div>' +
-      '<div class="row"><button class="btn" type="button" id="xXlsx">📗 Excel</button><button class="btn ghost" type="button" id="xCsv">CSV</button><button class="btn ghost" type="button" id="xPdf">📄 PDF</button>' + (navigator.share ? '<button class="btn ghost" type="button" id="xShare">📤 PDFをLINEなどで送る</button>' : '') + '</div>' +
+      '<div class="row"><button class="btn" type="button" id="xXlsx">📗 Excel</button><button class="btn ghost" type="button" id="xCsv">CSV</button><button class="btn ghost" type="button" id="xPdf">📄 PDF</button><button class="btn ghost" type="button" id="xBook">📘 記録一覧（種目ごと）PDF</button>' + (navigator.share ? '<button class="btn ghost" type="button" id="xShare">📤 PDFをLINEなどで送る</button>' : '') + '</div>' +
       '<div class="hint">大会のエントリーを選ぶと、「参加」の子と、その子がエントリーした種目のベスト記録を出します（記録がない種目は「記録なし」）。Excel・CSVは申込書に写すとき、PDFはLINEで報告するときに。</div></section>' +
       '<section class="card"><h2>見本<small>' + rows.length + '行</small></h2>' + (rows.length ? '<div class="tbl-wrap"><table><thead><tr>' + EXP_HEAD.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.slice(0, 40).map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td>' + (i === 4 ? '<b>' + esc(c) + '</b>' : esc(c)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' + (rows.length > 40 ? '<div class="sub">ほか ' + (rows.length - 40) + '行（書き出すと全部入ります）</div>' : '') : '<div class="sub">書き出す記録がありません。</div>') + '</section>';
     view.innerHTML = h;
@@ -7050,6 +7132,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), base() + '.xlsx');
       }, function () { S.toast = '⚠ Excelをつくる部品を読み込めませんでした。CSVを使ってください'; S.toastErr = true; render(); });
     });
+    on('#xBook', function () { bestBookPdf(X, function (blob) { saveBlob(blob, base() + '_記録一覧.pdf'); }); });
     on('#xPdf', function () { exportPdf(exportTitle(X), EXP_HEAD, exportRows(X), function (blob) { saveBlob(blob, base() + '.pdf'); }); });
     on('#xShare', function () {
       exportPdf(exportTitle(X), EXP_HEAD, exportRows(X), function (blob) {

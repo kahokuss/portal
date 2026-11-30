@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "c0ab0b374d";
+var BUILD = "f1896f7702";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "b7dde0223c";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -5988,18 +5988,28 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function parseRecordTable(rows) {
     var norm = function (x) { return toHalf(String(x === undefined || x === null ? '' : x)).trim(); };
     var findKid = function (n) { var t = norm(n).replace(/\s/g, ''); if (!t) return ''; var hit = ST.kids.filter(function (k) { return k.name.replace(/\s/g, '') === t; }); if (!hit.length) hit = ST.kids.filter(function (k) { return k.name.replace(/\s/g, '').indexOf(t) >= 0 || t.indexOf(k.name.replace(/\s/g, '')) >= 0; }); return hit.length === 1 ? hit[0].name : norm(n); };
-    var toDate = function (v) { var m = norm(v).match(/(\d{4})[\/.\-年](\d{1,2})[\/.\-月](\d{1,2})/); return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : ''; };
+    var toDate = function (v) { var m = norm(v).match(/(\d{4})[\/.\-年](\d{1,2})[\/.\-月](\d{1,2})/) || norm(v).match(/^(\d{4})(\d{2})(\d{2})$/); return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : ''; };
+    // 陸協の記録表の書き方（2.51.21 → 2:51.21、32.05m → 32m05）
+    var normRec = function (race, v) {
+      v = norm(v).replace(/\s/g, '');
+      if (/^\d{1,2}\.\d{2}\.\d{1,2}$/.test(v)) v = v.replace('.', ':');
+      var fm = v.match(/^(\d+)\.(\d{1,2})m$/); if (fm) v = fm[1] + 'm' + (fm[2].length === 1 ? fm[2] + '0' : fm[2]);
+      return v;
+    };
     rows = rows.map(function (r) { return r.map(norm); }).filter(function (r) { return r.some(Boolean); });
-    var hi = rows.findIndex(function (r) { return r.some(function (c) { return /^(名前|氏名|選手名?|なまえ)$/.test(c); }); });
+    var NAME_H = /^(名前|氏名|選手名?|なまえ|選手\/チーム|選手・チーム)$/;
+    var hi = rows.findIndex(function (r) { return r.some(function (c) { return NAME_H.test(c); }); });
     var out = [];
     if (hi >= 0) {
       var head = rows[hi], col = function (re) { return head.findIndex(function (c) { return re.test(c); }); };
-      var cN = col(/^(名前|氏名|選手名?|なまえ)$/), cR = col(/^種目$/), cV = col(/^(記録|タイム|ベスト|自己ベスト)$/), cD = col(/日付|年月日|日にち/), cM = col(/大会|場所|記録会/), cP = col(/^(順位|着順)$/), cRd = col(/^(ラウンド|予選決勝)$/), cMemo = col(/^(メモ|備考)$/);
+      var cN = col(NAME_H), cR = col(/^(競技)?種目$/), cW = col(/^風速?$/), cVen = col(/競技場|会場/), cV = col(/^(記録|タイム|ベスト|自己ベスト)$/), cD = col(/日付|年月日|日にち/), cM = col(/大会|場所|記録会|競技会/), cP = col(/^(順位|着順)$/), cRd = col(/^(ラウンド|予選決勝)$/), cMemo = col(/^(メモ|備考)$/);
       var skip = /^(No\.?|番号|学年|年|性別|男女|ふりがな|カナ|フリガナ|所属|チーム|備考|メモ)$/;
       rows.slice(hi + 1).forEach(function (r) {
         var child = findKid(r[cN]);
         if (!child) return;
-        if (cR >= 0 && cV >= 0) { if (r[cR] && r[cV]) out.push({ child: child, race: r[cR], record: r[cV], date: cD >= 0 ? toDate(r[cD]) : '', meet: cM >= 0 ? r[cM] : '', place: cP >= 0 ? r[cP] : '', round: cRd >= 0 ? r[cRd] : '', memo: cMemo >= 0 ? r[cMemo] : '' }); return; }
+        // 風速・競技場はメモに残す（記録一覧のPDFに出す）
+        var memo = [cMemo >= 0 ? r[cMemo] : '', cW >= 0 && r[cW] !== '' ? '風 ' + String(r[cW]).replace(/[‐−–]/g, '-') : '', cVen >= 0 && r[cVen] ? r[cVen] : ''].filter(Boolean).join('・');
+        if (cR >= 0 && cV >= 0) { if (r[cR] && r[cV]) out.push({ child: child, race: r[cR], record: normRec(r[cR], r[cV]), date: cD >= 0 ? toDate(r[cD]) : '', meet: cM >= 0 ? r[cM] : '', place: cP >= 0 ? r[cP] : '', round: cRd >= 0 ? r[cRd] : '', memo: memo }); return; }
         head.forEach(function (h, i) {
           if (i === cN || i === cD || i === cM || i === cP || i === cRd || !h || skip.test(h) || !r[i]) return;
           var v = r[i], dm = v.match(/[（(]\s*([^)）]+)[)）]/), date = dm ? toDate(dm[1]) || (function () { var m2 = dm[1].match(/(\d{1,2})[\/月](\d{1,2})/); return m2 ? ST.today.slice(0, 4) + '-' + pad(m2[1]) + '-' + pad(m2[2]) : ''; })() : (cD >= 0 ? toDate(r[cD]) : '');
@@ -6035,6 +6045,13 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (/高跳/.test(c)) return 2000; if (/幅跳/.test(c)) return 2100; if (/投/.test(c)) return 2200;
     return 3000;
   }
+  /**
+   * 記録一覧（種目ごと）：陸協の記録表と同じ中身（名前・記録・風速・大会名・競技場・年月日）を、種目ごとに区切って、よい順に。
+   * 風速・競技場は、記録のメモ（取り込んだときの「風 2.0・○○競技場」）から。2.0より強い追い風は「参考」
+   */
+  // （役員ページだけ：bookData）
+  // （役員ページだけ：bookDate）
+  // （役員ページだけ：bestBookPdf）
   // （役員ページだけ：exportTitle）
   var IN_LINE = /\bLine\//i.test(navigator.userAgent || '');
   function extUrl(adm) { return location.origin + location.pathname + '?adm=' + encodeURIComponent(adm) + '&openExternalBrowser=1'; }

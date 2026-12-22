@@ -901,9 +901,9 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "b440449a19";
+var BUILD = "29598a5617";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
-var EXPECT_SERVER = "b7dde0223c";
+var EXPECT_SERVER = "31fe5f8f55";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
 var LITE = false;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
@@ -1446,7 +1446,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         // 保護者が「参加」と答えたら、その子の分が会計係の「今やること」に入る（だれの分かも出す）
         var notPaid = ST.entries.filter(function (x) { return x.key === e.key && x.join === '参加' && !x.paid; }).map(function (x) { return x.child; });
         if (!fs.payDone && !fs.joined && fs.open) add(3, 'お金', md(e.date) + ' ' + e.title + '：参加費 ' + yen(det.fee) + '／' + feeUnit(det) + 'が決まりました', '「参加」と答えた子から、ここに集金の予定が入ります。集金締切 ' + md(fs.cb), { ev: e.key, etab: '手続き' });
-        else if (due > 0 && !fs.payDone) add(ST.today > fs.cb ? 1 : diff(ST.today, fs.cb) <= 5 ? 2 : 3, 'お金', md(e.date) + ' ' + e.title + '：' + (ST.today > fs.cb ? '集金締切を過ぎた未集金 ' : '参加費の集金 ') + due + '人（' + yen(feeSum(e, notPaid)) + '）',
+        else if (due > 0 && (!fs.payDone || fs.pre)) add(ST.today > fs.cb ? 1 : diff(ST.today, fs.cb) <= 5 ? 2 : 3, 'お金', md(e.date) + ' ' + e.title + '：' + (ST.today > fs.cb ? '集金締切を過ぎた未集金 ' : '参加費の集金 ') + due + '人（' + yen(feeSum(e, notPaid)) + '）',
           notPaid.slice(0, 6).join('、') + (notPaid.length > 6 ? ' ほか' + (notPaid.length - 6) + '人' : '') + '。集金締切 ' + md(fs.cb) + '。受け取ったら「受け取った」を押す', { ev: e.key, etab: '手続き' }, due);
       }
     });
@@ -1457,10 +1457,22 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       var joined = ST.entries.filter(function (x) { return x.key === e.key && x.join === '参加'; }).length;
       if (joined && !ST.results.some(function (r) { return r.key === e.key; })) add(diff(e.date, today) >= 3 ? 1 : 2, '記録', md(e.date) + ' ' + e.title + '：結果がまだ', '出た子 ' + joined + '人。リザルトの写真や速報を「結果」タブに貼り付けるだけ', { ev: e.key, etab: '結果' });
     });
+    // 大会：申込までの流れ（クラブ内の締切 → 会長へ提出 → 監督の了承 → 申込）
+    ST.events.filter(function (e) { return isRace(e) && !e.cancelled && e.date >= today && applyFlow(e); }).forEach(function (e) {
+      var fl = applyFlow(e), done = function (k) { return !!(taskOf(e.key, k, '') || {}).done; };
+      if (done('エントリー控え') || fl.A < addDays(today, -1)) return;
+      if (!done('会長へ提出')) { if (today >= addDays(fl.close, -2)) add(today > fl.close ? 1 : 2, '大会', md(e.date) + ' ' + e.title + '：とりまとめを会長に提出（' + md(fl.close) + '）', 'クラブ内の締切のあと、参加する子と種目を会長へ。送る文は手続きの流れにあります', { ev: e.key, etab: '手続き' }); }
+      else if (!done('監督の了承')) add(today >= fl.ok ? 1 : 2, '了承', md(e.date) + ' ' + e.title + '：監督に報告して了承をもらう（' + md(fl.ok) + 'まで）', '了承が出たら「済」にして大会係に連絡。そのあと大会係が申込みます', { ev: e.key, etab: '手続き' });
+      else add(today >= fl.apply ? 1 : 2, '大会', md(e.date) + ' ' + e.title + '：監督の了承あり → 主催へ申込（' + md(fl.apply) + '）', '主催の締切は ' + md(fl.A) + '。申込んだら控えを写真で残す', { ev: e.key, etab: '手続き' });
+    });
     // お金：大会への参加費の支払いがまだ（支払期限が近い・大会が近い）
-    ST.events.filter(function (e) { return isRace(e) && !e.cancelled && e.detail && (e.detail.fee || e.detail.payBy) && e.date >= addDays(today, -3) && e.date <= addDays(today, 21); }).forEach(function (e) {
+    ST.events.filter(function (e) { return isRace(e) && !e.cancelled && e.detail && (e.detail.fee || e.detail.payBy) && e.date >= addDays(today, -3) && (e.date <= addDays(today, 21) || (prepaid(e) && e.detail.payBy <= addDays(today, 21))); }).forEach(function (e) {
       var paid = ST.ledger.some(function (x) { return x.key === e.key && x.kind === '支払い'; }) || (taskOf(e.key, '参加費支払い', '') || {}).done;
       var handed = !!(taskOf(e.key, '参加費の受け渡し', '') || {}).done, fs2 = e.detail.fee ? feeStage(e) : null;
+      if (prepaid(e)) { // 会計係：申込と同時に振込（先に払う）
+        if (!paid) add(e.detail.payBy <= addDays(today, 3) ? 1 : 2, 'お金', md(e.date) + ' ' + e.title + '：参加料を振り込む（申込と同時・期限 ' + md(e.detail.payBy) + '）', (fs2 ? '参加 ' + fs2.joined + '人' + (e.detail.fee ? '＝' + yen(feeSum(e, ST.entries.filter(function (x) { return x.key === e.key && x.join === '参加'; }).map(function (x) { return x.child; }))) : '') + '。' : '') + 'クラブのお金で先に振り込み、保護者からはあとで集めます。振り込んだら記録', { ev: e.key, etab: '手続き' });
+        return;
+      }
       // 会計係：集め終わったら、大会当番に渡す
       if (!paid && fs2 && fs2.joined && fs2.paid === fs2.joined && !handed) add(2, 'お金', md(e.date) + ' ' + e.title + '：集めた参加費 ' + yen(feeSum(e, ST.entries.filter(function (x) { return x.key === e.key && x.join === '参加'; }).map(function (x) { return x.child; }))) + ' を大会当番に渡す', (dutyText(e.key) ? '大会当番：' + dutyText(e.key) + '。' : '大会当番がまだ決まっていません。') + '渡したら「渡した」を押す', { ev: e.key, etab: '手続き' });
       // 大会当番：主催者に払う
@@ -2204,7 +2216,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
   // ---- 役員ページ：係ごとに「今やること」と道具だけ ----
   var ROLES = [
-    { id: 'all', t: '全体', icon: '🏛', who: /会長/, areas: ['メンバー', '安全', 'しくみ'], tools: [['notice', '📣 お知らせを書く', '主な仕事'], ['members', '👥 メンバー・役員と係', '主な仕事'], ['roster', '📝 名簿（子ども）', '主な仕事'], ['nearmiss', '⚠ ヒヤリハット', '見る・対応する'], ['polls', '🗳 アンケート', '見る・対応する'], ['testfam', '🧪 テスト家族（親A〜E）', '試す']] },
+    { id: 'all', t: '全体', icon: '🏛', who: /会長/, areas: ['了承', 'メンバー', '安全', 'しくみ'], tools: [['notice', '📣 お知らせを書く', '主な仕事'], ['members', '👥 メンバー・役員と係', '主な仕事'], ['roster', '📝 名簿（子ども）', '主な仕事'], ['nearmiss', '⚠ ヒヤリハット', '見る・対応する'], ['polls', '🗳 アンケート', '見る・対応する'], ['testfam', '🧪 テスト家族（親A〜E）', '試す']] },
     { id: 'duty', t: '当番', icon: '🧹', who: /当番/, areas: ['当番', '連絡', '予定'], tools: [['practice', '① 📅 練習の予定をつくる', '当番係の仕事（当番を決める）'], ['dutycal', '② 🗓 当番カレンダー（輪番・自動）', '当番係の仕事（当番を決める）'], ['duty', '🔢 当番の順番（並べかえ）・当番表の貼り付け', '当番係の仕事（当番を決める）'], ['absences', '🙋 休みの連絡を確認', 'その日の当番（練習・大会当番の家）がやること'], ['testfam', '🧪 テスト家族', '試す']] },
     { id: 'rec', t: '記録', icon: '⏱', who: /記録/, areas: ['記録'], tools: [['respick', '🏅 大会の結果を入れる（大会を選ぶ）', '主な仕事（入れる）'], ['tmpick', '⏱ 練習のタイムを記録する', '主な仕事（入れる）'], ['records', '📈 記録・自己ベスト表', '見る・書き出す'], ['export', '📤 ベスト記録を書き出す（Excel・CSV・PDF）', '見る・書き出す'], ['dash', '📊 記録ダッシュボード', '見る・書き出す']] },
     { id: 'race', t: '大会', icon: '🏁', who: /大会/, areas: ['大会'], tools: [['race', '➕ 大会・記録会をつくる', '主な仕事'], ['_nextrace', '🏃 次の大会のページ（エントリー・時刻表・手続き）', '主な仕事'], ['ttb', '⏱ タイムテーブルをつくる', '主な仕事'], ['notes', '📌 来年への引き継ぎ', '見る・メモ'], ['testfam', '🧪 テスト家族（大会係を試す）', '試す']] },
@@ -2425,7 +2437,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       (venues().length ? '<div class="quick">' + venues().map(function (v, i) { return '<button type="button" data-venue="' + i + '">' + esc(v.n) + '</button>'; }).join('') + '</div>' : '') +
       '<label>集合場所<input id="d-meetPlace"' + cls('meetPlace') + ' value="' + esc(D.meetPlace) + '" placeholder="例：正面スタンド下"></label>' +
       '<div class="lbl">対象</div><div class="choice">' + ST.choices.targets.map(function (x) { return '<button type="button" data-set="target|' + x + '" aria-pressed="' + (D.target === x) + '">' + x + '</button>'; }).join('') + '</div>' +
-      '<div class="two"><label>参加費（円）<input id="d-fee"' + cls('fee') + ' inputmode="numeric" value="' + esc(D.fee) + '" placeholder="未定なら空のまま"><span class="choice sm">' + [['人', '1人あたり'], ['種目', '1種目あたり']].map(function (u) { return '<button type="button" data-set="feeUnit|' + u[0] + '" aria-pressed="' + ((D.feeUnit || '人') === u[0]) + '">' + u[1] + '</button>'; }).join('') + '</span></label><label>エントリー締切<input type="date" id="d-deadline"' + cls('deadline') + ' value="' + D.deadline + '"></label></div>' +
+      '<div class="two"><label>参加費（円）<input id="d-fee"' + cls('fee') + ' inputmode="numeric" value="' + esc(D.fee) + '" placeholder="未定なら空のまま"><span class="choice sm">' + [['人', '1人あたり'], ['種目', '1種目あたり']].map(function (u) { return '<button type="button" data-set="feeUnit|' + u[0] + '" aria-pressed="' + ((D.feeUnit || '人') === u[0]) + '">' + u[1] + '</button>'; }).join('') + '</span></label><label>エントリー締切（クラブ内）<input type="date" id="d-deadline"' + cls('deadline') + ' value="' + D.deadline + '"></label></div>' +
       '<div class="quick">' + [500, 700, 800, 1000].map(function (x) { return '<button type="button" data-set="fee|' + x + '">' + yen(x) + '</button>'; }).join('') + '<span class="hint">　締切は日付の' + ST.choices.deadlineDays + '日前が自動で入ります</span></div>' +
       '<div class="lbl">種目（タップで選ぶ）</div><div class="choice">' + ST.choices.races.concat(D.races.filter(function (x) { return ST.choices.races.indexOf(x) < 0 && !raceQual(x); })).map(function (x) { return '<button type="button" data-tog="races|' + esc(x) + '" aria-pressed="' + (D.races.indexOf(x) >= 0) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
       '<div class="row"><input id="d-race-new" placeholder="ほかの種目（例：2km、60mH）" style="flex:1"><button class="btn small" type="button" id="d-race-add">＋ 足す</button></div>' +
@@ -2435,6 +2447,9 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       '<div class="lbl" style="margin-top:6px;font-weight:700;color:var(--fg)">主催者への申込み（役員・当番用）</div>' +
       '<label>主催<input id="d-organizer"' + cls('organizer') + ' value="' + esc(D.organizer) + '" placeholder="例：〇〇陸上競技協会"></label>' +
       '<div class="two"><label>申込期限（主催）<input type="date" id="d-applyBy"' + cls('applyBy') + ' value="' + esc(D.applyBy) + '"></label><label>支払期限（主催へ）<input type="date" id="d-payBy"' + cls('payBy') + ' value="' + esc(D.payBy) + '"></label></div>' +
+      '<div class="hint">申込期限を入れると、基本の流れでクラブ内の締切が<b>10日前</b>に入ります：締切 → とりまとめを会長へ → 監督の了承（3日）→ 主催へ申込（<b>1週間前</b>）。</div>' +
+      '<div class="lbl">参加費の払い方（主催へ）</div><div class="choice">' + [['day', '当日、大会当番が受付で払う'], ['pre', '申込と同時に振込（会計係が先に払う）']].map(function (x) { var pre = !!(D.payBy && D.date && D.payBy < D.date); return '<button type="button" data-payway="' + x[0] + '" aria-pressed="' + ((x[0] === 'pre') === pre) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="hint">要項に「参加料は申込と同時に振込」とあるときは「申込と同時に振込」。支払期限が大会より前の日になり、会計係が先に振り込んで、あとで保護者から集めます。</div>' +
       '<div class="two"><label>集金締切（保護者から）<input type="date" id="d-collectBy"' + cls('collectBy') + ' value="' + esc(D.collectBy) + '"></label><span class="hint" style="align-self:end">空なら、主催への支払期限の3日前（なければ大会の7日前）。参加費が決まったら、会計係の「今やること」に集金が出ます。</span></div>' +
       '<div class="lbl">申込方法</div><div class="choice">' + ST.choices.applyHow.map(function (x) { return '<button type="button" data-set="applyHow|' + x + '" aria-pressed="' + (D.applyHow === x) + '">' + x + '</button>'; }).join('') + '</div>' +
       '<label>当日の受付<input id="d-reception"' + cls('reception') + ' value="' + esc(D.reception) + '" placeholder="例：8:00〜8:30 本部テント（代表者）"></label>' +
@@ -2476,11 +2491,22 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     });
     document.getElementById('d-date').addEventListener('change', function () {
       D.date = this.value;
-      if (D.date && (D.autoDeadline || !D.deadline)) { D.deadline = addDays(D.date, -ST.choices.deadlineDays); document.getElementById('d-deadline').value = D.deadline; }
+      if (D.date && !D.applyBy && (D.autoDeadline || !D.deadline)) { D.deadline = addDays(D.date, -ST.choices.deadlineDays); D.autoDeadline = true; document.getElementById('d-deadline').value = D.deadline; }
+    });
+    // 申込期限（主催）から、クラブ内の締切を逆算（10日前）
+    document.getElementById('d-applyBy').addEventListener('change', function () {
+      D.applyBy = this.value;
+      if (D.applyBy && (D.autoDeadline || !D.deadline)) { D.deadline = addDays(D.applyBy, -FLOW_CLOSE); D.autoDeadline = true; document.getElementById('d-deadline').value = D.deadline; }
     });
     document.getElementById('d-meetTime').addEventListener('input', function () { D.meetTime = this.value; });
     document.getElementById('d-meetTime').addEventListener('blur', function () { D.meetTime = this.value = fmtTime(this.value); });
     on('[data-set]', function () { var p = this.dataset.set.split('|'); D[p[0]] = p[1]; render(); });
+    on('[data-payway]', function () {
+      ['applyBy', 'payBy', 'date'].forEach(function (k) { var el = document.getElementById('d-' + k); if (el) D[k] = el.value; });
+      if (this.dataset.payway === 'pre') { if (!D.payBy || (D.date && D.payBy >= D.date)) D.payBy = D.applyBy || (D.date ? addDays(D.date, -14) : ''); }
+      else D.payBy = '';
+      render();
+    });
     on('[data-tog]', function () { var p = this.dataset.tog.split('|'), arr = D[p[0]], i = arr.indexOf(p[1]); if (i >= 0) arr.splice(i, 1); else arr.push(p[1]); render(); });
     bindRaceSpec(D);
     on('#d-race-add', function () {
@@ -2517,6 +2543,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function copyText(t) {
     try { navigator.clipboard.writeText(t).then(function () { S.toast = '✅ コピーしました'; S.toastErr = false; render(); }, function () { prompt('コピーしてください', t); }); } catch (err) { prompt('コピーしてください', t); }
   }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-copytext]'); if (b) copyText(b.dataset.copytext); });
   function bindCopy() {
     var b = document.getElementById('copyBtn'); if (!b) return;
     b.addEventListener('click', function () {
@@ -3948,7 +3975,9 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function dlOf(e, kind) {
     var det = e.detail || {}, d = det.deadlines || {};
     if (d[kind]) return d[kind];
-    if (kind === 'エントリー控え' && det.applyBy) return det.applyBy + ' 23:59';
+    if (kind === 'エントリー控え' && det.applyBy) return addDays(det.applyBy, -FLOW_APPLY) + ' 23:59'; // クラブとしての申込日（主催の締切の1週間前）
+    if (kind === '会長へ提出' && det.applyBy) return (det.deadline || addDays(det.applyBy, -FLOW_CLOSE)) + ' 23:59';
+    if (kind === '監督の了承' && det.applyBy) return addDays(det.applyBy, -FLOW_APPLY) + ' 12:00';
     if (kind === '参加費支払い' && det.payBy) return det.payBy + ' 23:59';
     return '';
   }
@@ -4007,7 +4036,14 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function tasksHtml(e) {
     var man = canManage(e.key), det = e.detail || {}, steps = [];
     var tdone = function (kind) { return !!(taskOf(e.key, kind, '') || {}).done; };
-    steps.push({ label: 'エントリー', html: taskCard(e, 'エントリー控え', 'エントリーの提出', '申込書やWeb申込の完了画面を写真で残しておくと安心です。', man) + (man && !LITE ? entryFileCard(e) : ''), done: tdone('エントリー控え') });
+    var fl = applyFlow(e);
+    if (fl) {
+      steps.push({ label: '会長へ提出', done: tdone('会長へ提出'), html: taskCard(e, '会長へ提出', 'とりまとめを会長に提出', 'クラブ内の締切（' + md(fl.close) + '）のあと、参加する子と種目をまとめて会長に出します。', man) +
+        '<section class="card howto"><h2>会長に送る文<small>コピーしてLINEで</small></h2><div class="copybox">' + esc(chiefText(e)) + '</div><button class="btn small" type="button" data-copytext="' + esc(chiefText(e)) + '">文章をコピー</button>' +
+        '<div class="hint">基本の流れ：クラブ内の締切（主催の申込期限の10日前）→ 会長へ提出 → 会長が監督に報告・了承（3日）→ 主催へ申込（申込期限の1週間前）。</div></section>' });
+      steps.push({ label: '監督の了承', done: tdone('監督の了承'), html: taskCard(e, '監督の了承', '会長から監督に報告・了承', '了承が出たら、会長が「済」にして大会係に連絡します。そのあと申込です（' + md(fl.apply) + 'まで）。', man) });
+    }
+        steps.push({ label: 'エントリー', html: taskCard(e, 'エントリー控え', 'エントリーの提出', '申込書やWeb申込の完了画面を写真で残しておくと安心です。', man) + (man && !LITE ? entryFileCard(e) : ''), done: tdone('エントリー控え') });
     var joined = ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加'; }), paid = joined.filter(function (k) { return entryOf(e.key, k.name).paid; });
     if (det.fee) {
       steps.push({ label: '集金', done: joined.length > 0 && paid.length === joined.length, html: '<section class="card"><h2>参加費の集金' + (paid.length === joined.length && joined.length ? '<span class="pill p-ok">済</span>' : '<span class="pill p-warn">' + paid.length + '/' + joined.length + '人</span>') + '</h2>' +
@@ -4019,7 +4055,15 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         '<button class="link" type="button" data-et="エントリー">エントリーの一覧で確かめる ›</button>' +
         '<div class="copybox">' + esc(md(e.date).replace(/\(.\)/, '') + '\n' + e.title + '\n' + yen(feeSum(e, joined.map(function (k) { return k.name; }))).replace('¥', '') + '円\n（' + CLUB + '）') + '</div><div class="hint">封筒に書くときの見本です。</div></section>' });
     }
-    if (det.fee) {
+    var pre = prepaid(e), joinedSum = feeSum(e, joined.map(function (k) { return k.name; }));
+    if (pre && (det.fee || det.payBy)) { // 申込と同時に振込：会計係が先に払う（集金は、そのあと）
+      var payDone0 = ST.ledger.some(function (x) { return x.key === e.key && x.kind === '支払い'; }) || tdone('参加費支払い');
+      var payStep = { label: '振込（会計）', done: payDone0, html: '<section class="card howto"><h2>申込と同時に振込<small>会計係が先に払う</small></h2><div class="sub">この大会は、参加料を<b>申込と同時に</b>振り込みます（期限 <b>' + md(det.payBy) + '</b>）。保護者からの集金を待つと間に合わないので、会計係がクラブのお金で先に振り込み、あとで集めます。</div>' +
+        '<div class="sub">振り込む額：参加 <b>' + joined.length + '人</b>' + (det.fee ? '（' + yen(det.fee) + '／' + feeUnit(det) + '）＝ <b>' + yen(joinedSum) + '</b>' : '') + (det.deadline && det.deadline >= ST.today ? '。募集締切 ' + md(det.deadline) + ' までは人数が変わります' : '') + '</div></section>' + payCard(e, joinedSum, man) };
+      var ci = steps.findIndex(function (x) { return x.label === '集金'; });
+      if (ci >= 0) { steps[ci].label = '集金（立替分）'; steps.splice(ci, 0, payStep); } else steps.push(payStep);
+    }
+    if (det.fee && !pre) {
       var hand = taskOf(e.key, '参加費の受け渡し', ''), handDone = !!(hand && hand.done), collected = feeSum(e, paid.map(function (k) { return k.name; }));
       steps.push({ label: '当番に渡す', done: handDone, html: '<section class="card"><h2>集めたお金を大会当番に渡す' + (handDone ? '<span class="pill p-ok">済</span>' : '<span class="pill p-warn">まだ</span>') + '</h2>' +
         '<div class="sub">会計係が集めた参加費 <b>' + yen(collected) + '</b>（' + paid.length + '人分）を、大会当番に渡します。大会当番が主催者に払います。</div>' +
@@ -4028,7 +4072,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
           man && !LITE ? '<button class="btn" type="button" data-hand="' + collected + '">渡した（記録）</button>' + (paid.length < joined.length ? '<div class="hint">まだ集まっていない人がいます（' + (joined.length - paid.length) + '人）。先に渡す分だけでも記録できます。</div>' : '') : '') + '</section>' });
     }
     // 参加費の金額が入っていなくても、支払期限・締切があれば「大会に払う」を出す
-    if (det.fee || det.payBy || (det.deadlines || {})['参加費支払い']) {
+    if (!pre && (det.fee || det.payBy || (det.deadlines || {})['参加費支払い'])) {
       var payDone = ST.ledger.some(function (x) { return x.key === e.key && x.kind === '支払い'; }) || tdone('参加費支払い');
       steps.push({ label: '大会に払う', done: payDone, html: payCard(e, feeSum(e, paid.map(function (k) { return k.name; })), man) + (det.fee ? '' : '<div class="hint">参加費（1人あたり）は「案内を直す」で入れると、集金の一覧と合計が出ます。</div>') });
     }
@@ -4051,7 +4095,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     }).join('') + '</div>' : '<div class="sub">時刻表を入れると、エントリーした子の招集の一覧がここに出ます。</div>') + '</section>' });
     var now = steps.findIndex(function (x) { return !x.done; });
     // それぞれの手続きの担当（係）
-    var WHO = { 'エントリー': ['race', '🏁 大会係'], '集金': ['money', '💴 会計係'], '当番に渡す': ['money', '💴 会計係'], '大会に払う': ['duty', '🧹 大会当番'], 'プログラム': ['race', '🏁 大会係'], 'リレー': ['race', '🏁 大会係'], '当日の受付': ['race', '🏁 大会係・当番'], '招集': ['duty', '🧹 当番'] };
+    var WHO = { '会長へ提出': ['race', '🏁 大会係'], '監督の了承': ['all', '🏛 会長'], 'エントリー': ['race', '🏁 大会係'], '集金': ['money', '💴 会計係'], '振込（会計）': ['money', '💴 会計係'], '集金（立替分）': ['money', '💴 会計係'], '当番に渡す': ['money', '💴 会計係'], '大会に払う': ['duty', '🧹 大会当番'], 'プログラム': ['race', '🏁 大会係'], 'リレー': ['race', '🏁 大会係'], '当日の受付': ['race', '🏁 大会係・当番'], '招集': ['duty', '🧹 当番'] };
     var who = function (x) { var w = WHO[x.label]; return w ? '<span class="fwho w-' + w[0] + '">' + w[1] + '</span>' : ''; };
     var h = '<section class="card"><h2>手続きの流れ<small>' + steps.filter(function (x) { return x.done; }).length + ' / ' + steps.length + ' 済</small></h2><div class="fchart">' + steps.map(function (x, i) {
       return (i ? '<span class="farr" aria-hidden="true">→</span>' : '') + '<button type="button" class="fchip ' + (x.done ? 'done' : i === now ? 'now' : '') + '" data-fgo="fstep' + i + '"><b>' + (x.done ? '✓' : i + 1) + '</b>' + esc(x.label) + (WHO[x.label] ? '<small class="fcw">' + WHO[x.label][1].split(' ')[0] + '</small>' : '') + '</button>';
@@ -4289,7 +4333,29 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function feeOfKid(e, name) { var det = e.detail || {}, x = entryOf(e.key, name); if (!det.fee) return 0; return det.fee * (feeUnit(det) === '種目' ? Math.max(1, x && x.races ? x.races.length : 1) : 1); }
   function feeSum(e, names) { return names.reduce(function (s0, n) { return s0 + feeOfKid(e, n); }, 0); }
   /** 保護者から参加費を集める締切：決めていなければ、主催への支払期限の3日前（なければ大会の7日前） */
-  function collectByOf(e) { var det = e.detail || {}; return det.collectBy || (det.payBy ? addDays(det.payBy, -3) : addDays(e.date, -7)); }
+  /**
+   * 申込までの基本の流れ（申込期限＝主催の締切 A から逆算）：
+   * クラブ内の締切＝A の10日前 → とりまとめを会長へ提出 → 会長が監督に報告・了承（3日）→ 主催へ申込＝A の1週間前
+   */
+  var FLOW_CLOSE = 10, FLOW_APPLY = 7;
+  function applyFlow(e) {
+    var det = e.detail || {}, A = det.applyBy;
+    if (!A) return null;
+    var close = det.deadline || addDays(A, -FLOW_CLOSE);
+    return { A: A, close: close, chief: close, ok: addDays(A, -FLOW_APPLY), apply: addDays(A, -FLOW_APPLY) };
+  }
+  /** 会長に出すとりまとめ（参加する子・学年・種目・参加費） */
+  function chiefText(e) {
+    var det = e.detail || {}, list = ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '参加'; });
+    var no = ST.kids.filter(function (k) { var x = entryOf(e.key, k.name); return x && x.join === '不参加'; }).length;
+    return '【' + e.title + '（' + md(e.date) + '）参加のとりまとめ】\n参加 ' + list.length + '人' + (no ? '（不参加 ' + no + '人）' : '') + '\n' +
+      list.map(function (k, i) { var x = entryOf(e.key, k.name); return (i + 1) + '. ' + k.name + (k.grade ? '（' + k.grade + '年）' : '') + ((x.races || []).length ? ' ' + x.races.join('・') : ''); }).join('\n') +
+      (det.fee ? '\n参加費 ' + yen(det.fee) + '／' + feeUnit(det) + '・合計 ' + yen(feeSum(e, list.map(function (k) { return k.name; }))) : '') +
+      (det.applyBy ? '\n主催への申込期限 ' + md(det.applyBy) + '（クラブは ' + md(addDays(det.applyBy, -FLOW_APPLY)) + ' に申込予定）' : '') + '\n監督のご了承をお願いします。';
+  }
+  /** 申込と同時に振込（主催への支払期限が大会より前）：会計係が先に払い、あとで保護者から集める（立て替え） */
+  function prepaid(e) { var det = e.detail || {}; return !!(det.payBy && e.date && det.payBy < e.date); }
+  function collectByOf(e) { var det = e.detail || {}; return det.collectBy || (prepaid(e) ? addDays(e.date, -7) : det.payBy ? addDays(det.payBy, -3) : addDays(e.date, -7)); }
   /**
    * 大会のお金の流れ（大会係と会計係で同じものを見る）：
    * 参加費未定 → 集金中（参加と答えた子から受け取る・募集締切まで人数が変わる）→ 集金済 → 主催に支払い済
@@ -4300,6 +4366,12 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var r = { joined: joined.length, paid: paid.length, cb: collectByOf(e), payDone: payDone, open: !det.deadline || det.deadline >= ST.today };
     if (!e.detail || !(det.feeSet || det.fee)) return Object.assign(r, { k: 'unset', t: '参加費まだ', cls: 'p-gray' });
     if (!det.fee) return Object.assign(r, { k: 'free', t: '参加費なし', cls: 'p-ok' });
+    if (prepaid(e)) { // 先に会計が振り込む → あとで集める
+      r.pre = true;
+      if (!payDone) return Object.assign(r, { k: 'prepay', t: '会計が振込（申込と同時）', cls: det.payBy <= addDays(ST.today, 5) ? 'p-race' : 'p-warn' });
+      if (r.joined && r.paid < r.joined) return Object.assign(r, { k: 'collecting', t: '立替の集金 ' + r.paid + '/' + r.joined, cls: ST.today > r.cb ? 'p-race' : 'p-warn' });
+      return Object.assign(r, { k: 'paidout', t: '振込済・集金済', cls: 'p-ok' });
+    }
     if (payDone) return Object.assign(r, { k: 'paidout', t: '主催に支払い済', cls: 'p-ok' });
     var handed = !!(taskOf(e.key, '参加費の受け渡し', '') || {}).done;
     if (handed) return Object.assign(r, { k: 'handed', t: '当番が主催に払う', cls: 'p-prac' });
@@ -4313,7 +4385,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     return '<section class="card"><h2>🏁 大会の参加費の流れ<small>大会係 → 会計係</small></h2><div class="list">' + list.map(function (e) {
       var f = feeStage(e), det = e.detail || {};
       var sub = f.k === 'unset' ? '要項が出たら、大会係が「案内を直す」で参加費（1人・1種目）を入れる' : f.k === 'free' ? '集金はありません' :
-        yen(det.fee) + '／' + feeUnit(det) + (f.joined ? '・参加 ' + f.joined + '人で ' + yen(feeSum(e, ST.entries.filter(function (x) { return x.key === e.key && x.join === '参加'; }).map(function (x) { return x.child; }))) : '') + '<br>' + [det.deadline ? '募集 ' + md(det.deadline).replace(/\(.\)/, '') : '', '集金 ' + md(f.cb).replace(/\(.\)/, ''), det.payBy ? '主催へ ' + md(det.payBy).replace(/\(.\)/, '') : ''].filter(Boolean).join(' → ');
+        yen(det.fee) + '／' + feeUnit(det) + (f.joined ? '・参加 ' + f.joined + '人で ' + yen(feeSum(e, ST.entries.filter(function (x) { return x.key === e.key && x.join === '参加'; }).map(function (x) { return x.child; }))) : '') + '<br>' + [det.deadline ? '募集 ' + md(det.deadline).replace(/\(.\)/, '') : '', '集金 ' + md(f.cb).replace(/\(.\)/, ''), det.payBy ? (prepaid(e) ? '振込（申込と同時）' : '主催へ ') + md(det.payBy).replace(/\(.\)/, '') : ''].filter(Boolean).join(' → ') + (prepaid(e) ? '<br>会計係が先に振り込み、あとで保護者から集める' : '');
       return '<button type="button" class="opsit" data-ev2="' + e.key + '"><span class="pill ' + f.cls + '">' + f.t + '</span><span class="main"><b>' + md(e.date) + ' ' + esc(e.title) + '</b><span class="sub">' + sub + '</span></span><span class="go">›</span></button>';
     }).join('') + '</div><div class="hint">締切は「募集（クラブ内の回答）→ 集金（保護者から）→ 主催へ（支払い）」の順。流れ：①大会を登録（大会係）→ ②参加費（1人・1種目）を入れる＝保護者に案内・集金スタート → ③募集締切 → ④主催へ申込（大会係）→ ⑤集金締切（会計係）→ ⑥集めたお金を大会当番に渡す（会計係）→ ⑦主催へ支払い・領収書（大会当番）→ 大会</div></section>';
   }
@@ -7180,8 +7252,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function raceGuideCard() {
     var steps = [['年度はじめ', '鳥取陸協の大会一覧から、監督が出る大会を選ぶ（上のボタンで一覧を開く）', ''],
       ['選んだら', '大会をポータルに登録（日付・場所・対象の学年）。保護者に「参加・不参加」を聞けるようになります', 'race'],
-      ['要項が出たら', '参加費（1人・1種目）・申込の締切・種目を入れる。会計係に集金のバトンが渡ります', '_nextrace'],
-      ['締切まで', '参加の回答と種目をまとめて、申込ファイル（Excel・CSV）をつくって提出', '_nextrace'],
+      ['要項が出たら', '参加費（1人・1種目）・申込の締切・種目を入れる。会計係に集金のバトンが渡ります。参加料が「申込と同時に振込」の大会は、払い方で「申込と同時に振込」を選ぶ（会計係が先に振り込み、あとで集金）', '_nextrace'],
+      ['クラブ内の締切', '主催の申込期限の10日前。参加の回答と種目をまとめて会長に提出（送る文はポータルが作ります）', '_nextrace'],
+      ['監督の了承', '会長が監督に報告して了承（3日）。了承が出たら会長から連絡', ''],
+      ['申込', '主催の申込期限の1週間前に、申込ファイル（Excel・CSV）をつくって提出', '_nextrace'],
       ['プログラムが出たら', 'タイムテーブル（招集・スタートの時刻）をつくる。保護者と子どもが見られます', 'ttb'],
       ['大会のあと', '結果は記録係へ。気づいたことは「来年への引き継ぎ」にメモ', 'notes']];
     return '<section class="card howto"><h2>大会係の1年<small>はじめての人へ</small></h2>' +

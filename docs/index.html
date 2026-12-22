@@ -900,7 +900,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "f1896f7702";
+var BUILD = "b440449a19";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "b7dde0223c";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -6067,6 +6067,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // （役員ページだけ：moneyFy）
   /** 会計係のページ：いまの残高と、今年度の収入・支出 */
   // （役員ページだけ：moneySummaryCard）
+  var JAAF_LIST = 'https://jaaf-tottori.com/competition/';
+  // （役員ページだけ：raceGuideCard）
   // （役員ページだけ：moneyGuideCard）
   /** 会計の記録がどの科目に入るか（予算の表と同じ決め方） */
   // （役員ページだけ：ledCat）

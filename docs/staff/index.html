@@ -901,7 +901,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "f1896f7702";
+var BUILD = "b440449a19";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "b7dde0223c";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -2256,6 +2256,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     h += '<section class="card"><h2>今やること<small>' + (todo.length ? todo.length + '件' : 'なし') + '</small></h2>' + (todo.length ? '<div class="list">' + todo.map(function (x) { return opsItem(x, ops.indexOf(x)); }).join('') + '</div>' : '<div class="todo-done">✓ いま、' + R.t + 'でやることはありません</div>') + '</section>';
     if (R.id === 'duty') h += dutyFlowCard();
     if (R.id === 'money') h += moneySummaryCard() + raceMoneyCard() + moneyGuideCard();
+    if (R.id === 'race') h += raceGuideCard();
     if (R.id === 'race') h += raceMoneyCard();
     h += '<section class="card"><h2>' + R.icon + ' ' + R.t + (R.id === 'all' ? '' : '係') + 'の道具</h2><div class="stools">' + R.tools.map(function (t, i) { return (t[2] && (!i || R.tools[i - 1][2] !== t[2]) ? '<div class="stg' + (/^主な|当番係の仕事/.test(t[2]) ? ' main' : '') + '">' + esc(t[2]) + '</div>' : '') + '<button type="button" data-stool="' + t[0] + '"' + (/^主な|当番係の仕事/.test(t[2] || '') ? '' : ' class="sub2"') + '>' + t[1] + '</button>'; }).join('') + '</div></section>';
     h += '<button class="link" type="button" id="adminAll" style="justify-self:start">すべての機能（今までの管理メニュー） ›</button>';
@@ -7173,6 +7174,24 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     return '<section class="card"><h2>💴 ' + M.fy + '年度のお金<small>4月〜3月</small></h2><div class="mstat"><div><span class="sub">いまの残高</span><b class="big">' + yen(M.balance) + '</b></div><div><span class="sub">収入</span><b>' + yen(M.inc) + '</b></div><div><span class="sub">支出</span><b>' + yen(M.out) + '</b></div></div>' +
       (M.outB ? '<div class="sub">支出の予算 ' + yen(M.outB) + ' のうち <b>' + Math.round(M.out * 100 / M.outB) + '%</b> を使いました</div><div class="meter"><i style="width:' + Math.min(100, Math.round(M.out * 100 / M.outB)) + '%"></i></div>' : '<div class="hint">予算を入れると、使った割合と残りが出ます。</div>') +
       '<button class="btn small ghost" type="button" data-stool="budget" style="justify-self:start">📊 予算と残高をくわしく ›</button></section>';
+  }
+  /** 大会係の1年：鳥取陸協の大会一覧から監督が選ぶ → 登録 → 要項 → エントリー → プログラム → 引き継ぎ */
+  var JAAF_LIST = 'https://jaaf-tottori.com/competition/';
+  function raceGuideCard() {
+    var steps = [['年度はじめ', '鳥取陸協の大会一覧から、監督が出る大会を選ぶ（上のボタンで一覧を開く）', ''],
+      ['選んだら', '大会をポータルに登録（日付・場所・対象の学年）。保護者に「参加・不参加」を聞けるようになります', 'race'],
+      ['要項が出たら', '参加費（1人・1種目）・申込の締切・種目を入れる。会計係に集金のバトンが渡ります', '_nextrace'],
+      ['締切まで', '参加の回答と種目をまとめて、申込ファイル（Excel・CSV）をつくって提出', '_nextrace'],
+      ['プログラムが出たら', 'タイムテーブル（招集・スタートの時刻）をつくる。保護者と子どもが見られます', 'ttb'],
+      ['大会のあと', '結果は記録係へ。気づいたことは「来年への引き継ぎ」にメモ', 'notes']];
+    return '<section class="card howto"><h2>大会係の1年<small>はじめての人へ</small></h2>' +
+      '<div class="row"><a class="btn" href="' + JAAF_LIST + '" target="_blank" rel="noopener" style="text-decoration:none">🔗 鳥取陸協の大会一覧を開く</a></div>' +
+      '<div class="list">' + steps.map(function (x) {
+        var inner = '<span class="pill p-gray">' + esc(x[0]) + '</span><span class="main"><span class="t">' + esc(x[1]) + '</span></span>';
+        return x[2] ? '<button type="button" class="opsit" data-stool="' + x[2] + '">' + inner + '<span class="chev">›</span></button>' : '<div class="opsit">' + inner + '</div>';
+      }).join('') + '</div>' +
+      '<div class="toast">⚠ <b>布施スプリントだけは例外</b>：大会の案内が、開催の<b>1週間前くらい</b>に一覧に出ます。時期が近づいたら、こまめに一覧を見てください（締切までが短いので、出たらすぐ登録して参加を聞く）。</div>' +
+      '<div class="hint">出る大会は、一覧の中から監督が選びます。要項（PDF）は一覧の各大会のページから見られます。</div></section>';
   }
   function moneyGuideCard() {
     var steps = [['4月', '前年度からの繰越金を入れて、今年度の予算（科目ごと）をつくる → 総会で承認', 'budget'], ['4〜5月', '年会費・スポーツ保険などの集金をつくる（期限を決める）。期限を過ぎたら、催促の文をコピーして手作業で催促', 'fees'], ['大会ごと', '参加費を保護者から集める（大会の「手続き」で受け取った）→ 集めたお金を大会当番に渡す → 大会当番が主催者に払い、領収書を写真で残す', 'racefees'], ['その都度', '用具・会場費などのお金の出入りを、科目を選んで記録（領収書の写真も）', 'ledger'], ['3月', '収支報告（決算）をコピーして、監査の人に見てもらう → 総会で報告。残りを次の年度に繰越', 'budget']];

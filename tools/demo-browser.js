@@ -179,7 +179,10 @@
   try { var qw = new URLSearchParams(location.search).get('who'); if (qw && /^U\d+$/.test(qw)) who = qw; } catch (e) { /* 無視 */ }
   var bridge = '<script>(function(){var n=0,cb={};window.addEventListener("message",function(e){var d=e.data;if(!d||!d.__demo)return;var c=cb[d.id];if(!c)return;delete cb[d.id];if(d.err)c.ng(new Error(d.err));else c.ok(d.ok);});' +
     'function runner(){var ok=function(){},ng=function(){};var r={withSuccessHandler:function(f){ok=f;return r},withFailureHandler:function(f){ng=f;return r},api:function(k,a,p){var id=++n;cb[id]={ok:ok,ng:ng};parent.postMessage({__demo:1,id:id,k:k,a:a,p:p},"*");}};return r;}' +
-    'window.google={script:{get run(){return runner()}}};})();<\/script>';
+    'window.google={script:{get run(){return runner()}}};' +
+    // 保存（PDF・Excel など）は外の画面にわたして保存する（中の枠からだと、名前が「download」になってしまう）
+    'var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){var a=this;if(a.download&&/^blob:/.test(a.href)){fetch(a.href).then(function(r){return r.blob()}).then(function(b){parent.postMessage({__demoSave:1,name:a.download,blob:b},"*")});return}return oc.call(this)};var od=EventTarget.prototype.dispatchEvent;EventTarget.prototype.dispatchEvent=function(ev){if(this instanceof HTMLAnchorElement&&ev&&ev.type==="click"&&this.download&&/^blob:/.test(this.href)){this.click();return true}return od.call(this,ev)};' +
+    '})();<\/script>';
 
   function label(u) { var p = PEOPLE.filter(function (x) { return x[0] === u; })[0]; return p ? p[1] : u; }
   function drawMenu() {
@@ -263,26 +266,44 @@
     }, function () { /* つながらないときは、手元のまま */ });
   }
   function seedWorld() { world = seed(); world.seededAt = Date.now(); lastSnap = ''; }
-  // 1つずつ順番に（同時に来た操作が混ざらないように）
-  var queue = Promise.resolve();
-  function call(d) {
-    var run = function () { return JSON.parse(JSON.stringify(world.gas.ctx.api(d.k, d.a, d.p))); };
-    return pull().then(function () {
-      var res = run(), n = 0;
-      var loop = function () {
-        return push(false).then(function (st) {
-          if (st === 'conflict' && n++ < 3) { res = run(); return loop(); } // ほかの人が先に変えていたら、最新の上でもう一度
-          return res;
-        });
-      };
-      return loop();
-    });
+  // 画面にはすぐ答え、共有の置き場への保存はうしろで（スマホでも待たせない）
+  var pending = [], syncing = null;
+  function run(d) { return JSON.parse(JSON.stringify(world.gas.ctx.api(d.k, d.a, d.p))); }
+  function sync() {
+    if (!shared) return Promise.resolve();
+    if (syncing) return syncing;
+    var n = 0;
+    var loop = function () {
+      return push(false).then(function (st) {
+        if (st === 'ok' || st === 'same') { pending = []; return; }
+        if (st === 'conflict' && n++ < 3) { // ほかの人が先に変えていたら、最新の上で自分の操作をやり直す
+          pending.forEach(function (d) { try { run(d); } catch (e) { /* 無視 */ } });
+          return loop();
+        }
+      });
+    };
+    syncing = loop().then(function () { syncing = null; if (pending.length) setTimeout(sync, 2000); }, function () { syncing = null; });
+    return syncing;
   }
+  function call(d) {
+    var res = run(d);
+    if (shared && snapshot() !== lastSnap) { pending.push(d); setTimeout(sync, 0); }
+    return res;
+  }
+  // ほかの人の変更は、うしろで時々読み込む（自分の保存が終わっているときだけ）
+  setInterval(function () { if (shared && !syncing && !pending.length && !document.hidden) pull(); }, 10000);
   window.addEventListener('message', function (e) {
     var d = e.data, f = document.getElementById('app');
+    if (d && d.__demoSave && e.source === f.contentWindow && d.blob instanceof Blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(d.blob); a.download = String(d.name || 'file'); document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      return;
+    }
     if (!d || !d.__demo || e.source !== f.contentWindow) return;
-    queue = queue.then(function () { return call(d); }).then(function (ok) { return { ok: ok }; }, function (err) { return { err: String(err && err.message || err) }; })
-      .then(function (res) { res.__demo = 1; res.id = d.id; f.contentWindow.postMessage(res, '*'); });
+    var res;
+    try { res = { ok: call(d) }; } catch (err) { res = { err: String(err && err.message || err) }; }
+    res.__demo = 1; res.id = d.id;
+    f.contentWindow.postMessage(res, '*');
   });
   function note() {
     var el = document.getElementById('shareNote');
@@ -291,14 +312,14 @@
   function start() {
     var menu = document.getElementById('menu');
     document.getElementById('fab').addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
-    document.getElementById('whoList').addEventListener('click', function (e) { var b = e.target.closest('[data-who]'); if (!b) return; menu.hidden = true; if (b.dataset.who !== who) { lastCheck = 0; queue = queue.then(pull).then(function () { open(b.dataset.who); return push(false); }); } });
+    document.getElementById('whoList').addEventListener('click', function (e) { var b = e.target.closest('[data-who]'); if (!b) return; menu.hidden = true; if (b.dataset.who !== who) { lastCheck = 0; open(b.dataset.who); sync(); } });
     document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
     document.getElementById('reset').addEventListener('click', function () {
       menu.hidden = true;
       if (!confirm(shared ? 'お試しデータを最初の状態にもどしますか？（見ている人みんなの分がもどります）' : 'ダミーデータを最初の状態にもどしますか？')) return;
-      queue = queue.then(function () { seedWorld(); open(who); return push(true); });
+      seedWorld(); open(who); pending = []; push(true);
     });
-    var ready = function () { note(); open(who); document.getElementById('loading').hidden = true; return push(false); };
+    var ready = function () { note(); open(who); document.getElementById('loading').hidden = true; sync(); };
     if (!API) { seedWorld(); ready(); return; }
     req('GET', '').then(function (r) {
       var x = r && r.status === 200 ? split(r.text) : null;

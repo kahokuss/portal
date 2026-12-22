@@ -175,12 +175,20 @@
   var PEOPLE = [['U1', '山田さん（会長）'], ['U2', '佐藤さん（副会長・会計係）'], ['U3', '鈴木さん（記録係・当番係）'], ['U4', '高橋さん（大会係）'], ['U7', '渡辺さん（保護者）'], ['U5', '田中さん（保護者・大会の当番）']];
   var world = null, who = 'U1';
   try { who = sessionStorage.getItem('demoWho') || 'U1'; } catch (e) { /* 無視 */ }
+  // ?who=U7 のように、だれで開くかをリンクで決められる
+  try { var qw = new URLSearchParams(location.search).get('who'); if (qw && /^U\d+$/.test(qw)) who = qw; } catch (e) { /* 無視 */ }
   var bridge = '<script>(function(){var n=0,cb={};window.addEventListener("message",function(e){var d=e.data;if(!d||!d.__demo)return;var c=cb[d.id];if(!c)return;delete cb[d.id];if(d.err)c.ng(new Error(d.err));else c.ok(d.ok);});' +
     'function runner(){var ok=function(){},ng=function(){};var r={withSuccessHandler:function(f){ok=f;return r},withFailureHandler:function(f){ng=f;return r},api:function(k,a,p){var id=++n;cb[id]={ok:ok,ng:ng};parent.postMessage({__demo:1,id:id,k:k,a:a,p:p},"*");}};return r;}' +
     'window.google={script:{get run(){return runner()}}};})();<\/script>';
 
+  function label(u) { var p = PEOPLE.filter(function (x) { return x[0] === u; })[0]; return p ? p[1] : u; }
+  function drawMenu() {
+    document.getElementById('whoName').textContent = label(who).replace(/さん（/, '（');
+    document.getElementById('whoList').innerHTML = PEOPLE.map(function (p) { return '<button type="button" data-who="' + p[0] + '"' + (p[0] === who ? ' class="on"' : '') + '>' + p[1] + '</button>'; }).join('');
+  }
   function open(u) {
     who = u;
+    drawMenu();
     try { sessionStorage.setItem('demoWho', u); } catch (e) { /* 無視 */ }
     var html = world.gas.login(u).html.replace('<head>', '<head>' + bridge);
     document.getElementById('app').srcdoc = html;
@@ -194,11 +202,11 @@
     setTimeout(function () { f.contentWindow.postMessage(res, '*'); }, 150); // 本物らしく少し待つ
   });
   function start() {
-    var sel = document.getElementById('who');
-    sel.innerHTML = PEOPLE.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('');
-    sel.value = who;
-    sel.addEventListener('change', function () { open(sel.value); });
-    document.getElementById('reset').addEventListener('click', function () { if (!confirm('ダミーデータを最初の状態にもどしますか？')) return; world = seed(); open(who); });
+    var menu = document.getElementById('menu');
+    document.getElementById('fab').addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
+    document.getElementById('whoList').addEventListener('click', function (e) { var b = e.target.closest('[data-who]'); if (!b) return; menu.hidden = true; if (b.dataset.who !== who) open(b.dataset.who); });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+    document.getElementById('reset').addEventListener('click', function () { menu.hidden = true; if (!confirm('ダミーデータを最初の状態にもどしますか？')) return; world = seed(); open(who); });
     world = seed();
     open(who);
     document.getElementById('loading').hidden = true;

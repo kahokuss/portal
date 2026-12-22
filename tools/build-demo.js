@@ -14,10 +14,14 @@ function build() {
   return '<!doctype html>\n<!-- このファイルは tools/build-demo.js が作ります。直接直さないでください -->\n<html lang="ja"><head><meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="robots" content="noindex">\n<title>お試しポータル（ダミーデータ）</title>\n<style>\n' +
     'html,body{margin:0;height:100%;background:#e9eef0;font-family:"Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif}\nbody{display:flex;flex-direction:column}\n' +
-    '#bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;background:#6a4fb0;color:#fff;font-size:13px}\n' +
-    '#bar b{font-size:14px}#bar select,#bar button{font:inherit;font-size:13px;border:0;border-radius:8px;padding:4px 8px}\n#bar button{background:#fff;color:#6a4fb0;font-weight:700}\n' +
+    // 見る人の切りかえは、左下の小さなボタンから（画面の上はふさがない）
+    '#fab{position:fixed;left:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;border:0;border-radius:999px;padding:7px 12px;background:rgba(106,79,176,.92);color:#fff;font:inherit;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25)}\n' +
+    '#menu{position:fixed;left:10px;bottom:calc(126px + env(safe-area-inset-bottom,0px));z-index:21;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px;display:grid;gap:4px;min-width:220px;font-size:14px}\n' +
+    '#menu[hidden]{display:none}#menu b{font-size:12px;color:#6a4fb0;padding:4px 8px}#menu button{border:0;background:#f3f0fa;border-radius:10px;padding:9px 10px;text-align:left;font:inherit;font-size:14px;color:#222}\n' +
+    '#menu button.on{background:#6a4fb0;color:#fff;font-weight:700}#menu .sub{font-size:11.5px;color:#666;padding:2px 8px}#menu .reset{background:#fff;color:#6a4fb0;text-align:center;font-size:13px}\n' +
     '#app{display:block;border:0;width:100%;flex:1;min-height:0;background:#e9eef0}\n#loading{padding:24px;text-align:center;color:#5f7079}\n</style></head><body>\n' +
-    '<div id="bar"><b>🧪 お試し（ダミーデータ）</b><span>本物のデータには入りません</span><label>だれで見る <select id="who"></select></label><button id="reset" type="button">最初から</button></div>\n' +
+    '<button id="fab" type="button" aria-haspopup="true">👤 <span id="whoName"></span> ▾</button>\n' +
+    '<div id="menu" hidden role="menu"><b>🧪 お試し（ダミーデータ）・だれで見る</b><div id="whoList" style="display:grid;gap:4px"></div><div class="sub">本物のデータには入りません</div><button class="reset" id="reset" type="button">最初の状態にもどす</button></div>\n' +
     '<div id="loading">ダミーデータを準備しています…</div>\n' +
     '<iframe id="app" title="お試しポータル" sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe>\n' +
     '<script>var FILES = ' + js(files) + ';\nvar GAS_MOCK_SRC = ' + js(fs.readFileSync(path.join(root, 'tests/gas-mock.js'), 'utf8')) + ';<\/script>\n' +

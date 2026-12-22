@@ -1920,7 +1920,10 @@ async function openPortal(browser, gas, userId, name) {
       await f.locator('button:has-text("自動で入れる")').first().click();
       await q.waitForTimeout(600);
       assert.ok(/当番|入れました/.test(await f.locator('#view').textContent()), '自動で入れる');
-      await q.selectOption('#who', 'U2');
+      // 左下の小さなボタンから、見る人を切りかえる（画面の上はふさがない）
+      assert.ok(!(await q.$('#bar')), '上の帯はない');
+      await q.click('#fab');
+      await q.click('#whoList [data-who="U2"]');
       await f.locator('#nav').waitFor();
       await q.waitForTimeout(400);
       assert.ok((await f.locator('#me').textContent()).includes('佐藤'), '人を切りかえられる');

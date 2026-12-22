@@ -181,7 +181,8 @@
     'function runner(){var ok=function(){},ng=function(){};var r={withSuccessHandler:function(f){ok=f;return r},withFailureHandler:function(f){ng=f;return r},api:function(k,a,p){var id=++n;cb[id]={ok:ok,ng:ng};parent.postMessage({__demo:1,id:id,k:k,a:a,p:p},"*");}};return r;}' +
     'window.google={script:{get run(){return runner()}}};' +
     // 保存（PDF・Excel など）は外の画面にわたして保存する（中の枠からだと、名前が「download」になってしまう）
-    'var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){var a=this;if(a.download&&/^blob:/.test(a.href)){fetch(a.href).then(function(r){return r.blob()}).then(function(b){parent.postMessage({__demoSave:1,name:a.download,blob:b},"*")});return}return oc.call(this)};var od=EventTarget.prototype.dispatchEvent;EventTarget.prototype.dispatchEvent=function(ev){if(this instanceof HTMLAnchorElement&&ev&&ev.type==="click"&&this.download&&/^blob:/.test(this.href)){this.click();return true}return od.call(this,ev)};' +
+    'var blobs={},cu=URL.createObjectURL;URL.createObjectURL=function(b){var u=cu.call(URL,b);if(b instanceof Blob)blobs[u]=b;return u};' +
+    'var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){var a=this;if(a.download&&blobs[a.href]){parent.postMessage({__demoSave:1,name:a.download,blob:blobs[a.href]},"*");return}return oc.call(this)};var od=EventTarget.prototype.dispatchEvent;EventTarget.prototype.dispatchEvent=function(ev){if(this instanceof HTMLAnchorElement&&ev&&ev.type==="click"&&this.download&&blobs[this.href]){this.click();return true}return od.call(this,ev)};' +
     '})();<\/script>';
 
   function label(u) { var p = PEOPLE.filter(function (x) { return x[0] === u; })[0]; return p ? p[1] : u; }

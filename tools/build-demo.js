@@ -25,7 +25,7 @@ function build() {
     '<button id="fab" type="button" aria-haspopup="true">👤 <span id="whoName"></span> ▾</button>\n' +
     '<div id="menu" hidden role="menu"><b>🧪 お試し（ダミーデータ）・だれで見る</b><div id="whoList" style="display:grid;gap:4px"></div><div class="sub" id="shareNote">本物のデータには入りません</div><button class="reset" id="reset" type="button">最初の状態にもどす</button></div>\n' +
     '<div id="loading">ダミーデータを準備しています…</div>\n' +
-    '<iframe id="app" title="お試しポータル" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>\n' +
+    '<iframe id="app" title="お試しポータル" allow="web-share; clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>\n' +
     '<script>var DEMO_API = ' + js(DEMO_API) + ';\nvar FILES = ' + js(files) + ';\nvar GAS_MOCK_SRC = ' + js(fs.readFileSync(path.join(root, 'tests/gas-mock.js'), 'utf8')) + ';<\/script>\n' +
     '<script>\n' + fs.readFileSync(path.join(__dirname, 'demo-browser.js'), 'utf8') + '<\/script>\n</body></html>\n';
 }

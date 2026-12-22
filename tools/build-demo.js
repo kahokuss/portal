@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
+// みんなで共有するダミーデータの置き場（cloudflare/demo-worker.js）。空にすると、端末ごとのダミーデータになる
+const DEMO_API = 'https://kahoku-demo.kahokuss-rikujyo.workers.dev';
 const src = path.join(root, 'src');
 
 function build() {
@@ -21,10 +23,10 @@ function build() {
     '#menu button.on{background:#6a4fb0;color:#fff;font-weight:700}#menu .sub{font-size:11.5px;color:#666;padding:2px 8px}#menu .reset{background:#fff;color:#6a4fb0;text-align:center;font-size:13px}\n' +
     '#app{display:block;border:0;width:100%;flex:1;min-height:0;background:#e9eef0}\n#loading{padding:24px;text-align:center;color:#5f7079}\n</style></head><body>\n' +
     '<button id="fab" type="button" aria-haspopup="true">👤 <span id="whoName"></span> ▾</button>\n' +
-    '<div id="menu" hidden role="menu"><b>🧪 お試し（ダミーデータ）・だれで見る</b><div id="whoList" style="display:grid;gap:4px"></div><div class="sub">本物のデータには入りません</div><button class="reset" id="reset" type="button">最初の状態にもどす</button></div>\n' +
+    '<div id="menu" hidden role="menu"><b>🧪 お試し（ダミーデータ）・だれで見る</b><div id="whoList" style="display:grid;gap:4px"></div><div class="sub" id="shareNote">本物のデータには入りません</div><button class="reset" id="reset" type="button">最初の状態にもどす</button></div>\n' +
     '<div id="loading">ダミーデータを準備しています…</div>\n' +
     '<iframe id="app" title="お試しポータル" sandbox="allow-scripts allow-forms allow-popups allow-modals"></iframe>\n' +
-    '<script>var FILES = ' + js(files) + ';\nvar GAS_MOCK_SRC = ' + js(fs.readFileSync(path.join(root, 'tests/gas-mock.js'), 'utf8')) + ';<\/script>\n' +
+    '<script>var DEMO_API = ' + js(DEMO_API) + ';\nvar FILES = ' + js(files) + ';\nvar GAS_MOCK_SRC = ' + js(fs.readFileSync(path.join(root, 'tests/gas-mock.js'), 'utf8')) + ';<\/script>\n' +
     '<script>\n' + fs.readFileSync(path.join(__dirname, 'demo-browser.js'), 'utf8') + '<\/script>\n</body></html>\n';
 }
 

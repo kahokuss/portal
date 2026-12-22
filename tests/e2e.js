@@ -1911,6 +1911,7 @@ async function openPortal(browser, gas, userId, name) {
       const q = await browser.newPage({ viewport: { width: 400, height: 860 } });
       const errs = []; q.on('pageerror', (e) => errs.push(e.message));
       await q.route('**/fonts.googleapis.com/**', (r) => r.abort());
+      await q.route('**/*.workers.dev/**', (r) => r.abort()); // 共有の置き場につながらなくても、端末だけで動く
       await q.goto('file://' + path.join(__dirname, '../docs/demo/index.html'));
       const f = q.frameLocator('#app');
       await f.locator('#nav').waitFor();

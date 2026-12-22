@@ -193,23 +193,120 @@
     var html = world.gas.login(u).html.replace('<head>', '<head>' + bridge);
     document.getElementById('app').srcdoc = html;
   }
+  // ---- みんなで共有するデータ（Cloudflare）。つながらないときは、この端末だけのダミーデータで動く ----
+  var API = (typeof DEMO_API === 'string' && DEMO_API) || '';
+  try { var qa = new URLSearchParams(location.search).get('api'); if (qa !== null) API = qa; } catch (e) { /* 無視 */ }
+  var ver = 0, lastSnap = '', lastCheck = 0, shared = false;
+  var FRESH_DAYS = 14; // これより古いダミーデータは、日付がずれるので作り直す
+  function snapshot() {
+    var g = world.gas, ss = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID);
+    var o = {
+      seededAt: world.seededAt,
+      props: g.props,
+      sheets: ss.getSheets().map(function (sh) { return { name: sh.name, data: sh.data, maxRows: sh.maxRows }; }),
+      cal: { seq: g.calendar.seq, events: g.calendar.events.map(function (e) { return { id: e.id, title: e.title, start: e.start, end: e.end, allDay: !!e.allDay, location: e.location || '' }; }) },
+      profiles: g.profiles,
+      members: Array.from(g.members),
+    };
+    return JSON.stringify(o, function (k, v) { var x = this[k]; return x instanceof Date ? { $d: x.getTime() } : v; });
+  }
+  function restore(text) {
+    var g = world.gas, D = g.ctx.Date;
+    var o = JSON.parse(text, function (k, v) { return v && typeof v === 'object' && typeof v.$d === 'number' && Object.keys(v).length === 1 ? new D(v.$d) : v; });
+    Object.keys(g.props).forEach(function (k) { delete g.props[k]; });
+    Object.assign(g.props, o.props);
+    var ss;
+    try { ss = g.ctx.SpreadsheetApp.openById(o.props.SPREADSHEET_ID); } catch (e) { ss = g.ctx.SpreadsheetApp.create('demo'); g.props.SPREADSHEET_ID = ss.getId(); }
+    ss.sheets = [];
+    o.sheets.forEach(function (x) { var sh = ss.insertSheet(x.name); sh.data = x.data; sh.maxRows = x.maxRows || 1000; });
+    g.calendar.events = []; g.calendar.seq = o.cal.seq;
+    o.cal.events.forEach(function (e) { g.calendar.add(e); });
+    Object.keys(g.profiles).forEach(function (k) { delete g.profiles[k]; });
+    Object.assign(g.profiles, o.profiles);
+    g.members.clear(); o.members.forEach(function (m) { g.members.add(m); });
+    Object.keys(g.cache).forEach(function (k) { delete g.cache[k]; });
+    world.seededAt = o.seededAt || Date.now();
+    lastSnap = snapshot();
+  }
+  function blank() {
+    var gas = createGas({ now: new Date().toISOString() });
+    return { gas: gas };
+  }
+  function req(method, q, body) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var t = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
+    return fetch(API + '/state' + q, { method: method, body: body, signal: ctl && ctl.signal, headers: body ? { 'Content-Type': 'text/plain' } : undefined })
+      .then(function (r) { clearTimeout(t); if (r.status === 204) return null; return r.text().then(function (x) { return { status: r.status, text: x }; }); });
+  }
+  // 「{"version":n,"state":…}」から state の部分だけを切り出す（大きいので、全部は読み直さない）
+  function split(text) {
+    var m = text.match(/^\{"(?:ok":false,")?version":(\d+),"state":/);
+    return m ? { version: Number(m[1]), state: text.slice(m[0].length, -1) } : null;
+  }
+  function stale(text) { try { var m = text.match(/"seededAt":(\d+)/); return !m || Date.now() - Number(m[1]) > FRESH_DAYS * 864e5; } catch (e) { return true; } }
+  function push(force) {
+    var snap = snapshot();
+    if (!shared || (!force && snap === lastSnap)) return Promise.resolve('same');
+    return req('POST', '?base=' + ver, snap).then(function (r) {
+      if (r.status === 200) { ver = JSON.parse(r.text).version; lastSnap = snap; return 'ok'; }
+      if (r.status === 409) { var x = split(r.text); if (x && x.state !== 'null') { ver = x.version; restore(x.state); } return 'conflict'; }
+      return 'ng';
+    }, function () { return 'ng'; });
+  }
+  function pull() {
+    if (!shared || Date.now() - lastCheck < 3000) return Promise.resolve();
+    lastCheck = Date.now();
+    return req('GET', '?since=' + ver).then(function (r) {
+      if (!r || r.status !== 200) return;
+      var x = split(r.text);
+      if (x && x.state !== 'null' && x.version !== ver) { ver = x.version; restore(x.state); }
+    }, function () { /* つながらないときは、手元のまま */ });
+  }
+  function seedWorld() { world = seed(); world.seededAt = Date.now(); lastSnap = ''; }
+  // 1つずつ順番に（同時に来た操作が混ざらないように）
+  var queue = Promise.resolve();
+  function call(d) {
+    var run = function () { return JSON.parse(JSON.stringify(world.gas.ctx.api(d.k, d.a, d.p))); };
+    return pull().then(function () {
+      var res = run(), n = 0;
+      var loop = function () {
+        return push(false).then(function (st) {
+          if (st === 'conflict' && n++ < 3) { res = run(); return loop(); } // ほかの人が先に変えていたら、最新の上でもう一度
+          return res;
+        });
+      };
+      return loop();
+    });
+  }
   window.addEventListener('message', function (e) {
     var d = e.data, f = document.getElementById('app');
     if (!d || !d.__demo || e.source !== f.contentWindow) return;
-    var res;
-    try { res = { ok: JSON.parse(JSON.stringify(world.gas.ctx.api(d.k, d.a, d.p))) }; } catch (err) { res = { err: String(err && err.message || err) }; }
-    res.__demo = 1; res.id = d.id;
-    setTimeout(function () { f.contentWindow.postMessage(res, '*'); }, 150); // 本物らしく少し待つ
+    queue = queue.then(function () { return call(d); }).then(function (ok) { return { ok: ok }; }, function (err) { return { err: String(err && err.message || err) }; })
+      .then(function (res) { res.__demo = 1; res.id = d.id; f.contentWindow.postMessage(res, '*'); });
   });
+  function note() {
+    var el = document.getElementById('shareNote');
+    if (el) el.textContent = shared ? 'お試しのデータは、見ている人みんなで共有です（本物のデータには入りません）' : 'この端末だけのお試しデータです（本物のデータには入りません）';
+  }
   function start() {
     var menu = document.getElementById('menu');
     document.getElementById('fab').addEventListener('click', function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
-    document.getElementById('whoList').addEventListener('click', function (e) { var b = e.target.closest('[data-who]'); if (!b) return; menu.hidden = true; if (b.dataset.who !== who) open(b.dataset.who); });
+    document.getElementById('whoList').addEventListener('click', function (e) { var b = e.target.closest('[data-who]'); if (!b) return; menu.hidden = true; if (b.dataset.who !== who) { lastCheck = 0; queue = queue.then(pull).then(function () { open(b.dataset.who); return push(false); }); } });
     document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
-    document.getElementById('reset').addEventListener('click', function () { menu.hidden = true; if (!confirm('ダミーデータを最初の状態にもどしますか？')) return; world = seed(); open(who); });
-    world = seed();
-    open(who);
-    document.getElementById('loading').hidden = true;
+    document.getElementById('reset').addEventListener('click', function () {
+      menu.hidden = true;
+      if (!confirm(shared ? 'お試しデータを最初の状態にもどしますか？（見ている人みんなの分がもどります）' : 'ダミーデータを最初の状態にもどしますか？')) return;
+      queue = queue.then(function () { seedWorld(); open(who); return push(true); });
+    });
+    var ready = function () { note(); open(who); document.getElementById('loading').hidden = true; return push(false); };
+    if (!API) { seedWorld(); ready(); return; }
+    req('GET', '').then(function (r) {
+      var x = r && r.status === 200 ? split(r.text) : null;
+      if (!x) throw new Error('no state');
+      shared = true; ver = x.version; lastCheck = Date.now();
+      if (x.state === 'null' || stale(x.state)) seedWorld(); else { world = blank(); restore(x.state); }
+      return ready();
+    }).catch(function () { shared = false; if (!world) seedWorld(); ready(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 30); }); else setTimeout(start, 30);
 })();

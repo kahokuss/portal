@@ -1376,7 +1376,7 @@ function handleStaff_(ev) {
  *   LINE_LOGIN_CHANNEL_SECRET … LINE ログインのチャネルシークレット（必須）
  */
 /** サーバー（Apps Script）の版。tools/build-pages.js が dist/Code.gs を作るときに入れる（画面の版とくらべて、古いままなら知らせる） */
-const SERVER_VERSION = 'd0fc66750e';
+const SERVER_VERSION = '94497f2d40';
 
 const CONFIG = {
   TIMEZONE: 'Asia/Tokyo',
@@ -1444,6 +1444,13 @@ const CONFIG = {
 const CHOICES = {
   RACES: ['50m', '100m', '80mH', '800m', '1000m', '走幅跳', '走高跳', 'ジャベボール投', 'リレー', '1km', '2km', '駅伝'],
   ITEMS: ['ユニフォーム', 'アスリートビブス', 'ゼッケン', 'スパイク', '弁当', '水筒', '帽子', 'レジャーシート', 'ベンチコート', 'タオル', '着替え', '雨具'],
+  // 持ち物の意味（まぎらわしいもの）。選ぶとき・大会のページに出す
+  ITEM_NOTES: {
+    'ユニフォーム': 'クラブのユニフォーム（シャツ・パンツ）',
+    'アスリートビブス': '陸協に登録した子の番号カード（その年度のもの。登録していない子は不要）',
+    'ゼッケン': '大会が当日配る・貸す番号布（返すものもある）',
+    'スパイク': 'ピン・ピン外しも',
+  },
   TARGETS: ['全員', '3年生以上', '4年生以上', '希望者'],
   ABSENCE_REASONS: ['体調不良', '家の都合', '学校行事', 'その他'],
   // 大会の手続き（チェックリスト）の種類
@@ -3008,7 +3015,7 @@ function buildState_(ctx) {
       children: children.filter((c) => c.parents.indexOf(ctx.userId) >= 0).map((c) => ({ name: c.name, grade: c.grade, sex: c.sex })),
     },
     kids: children.map((c) => ({ name: c.name, grade: c.grade, sex: c.sex, free: !c.parents.length })),
-    families: families.map((f) => ({ id: f.id, label: f.label, parents: f.parents, role: (familyRows.find((x) => famIdOf_(x) === f.id && x['係']) || {})['係'] || '', admin: familyRows.some((x) => famIdOf_(x) === f.id && isAdminRow_(x)) })),
+    families: families.map((f) => ({ id: f.id, label: f.label, parents: f.parents, role: (familyRows.find((x) => famIdOf_(x) === f.id && x['係']) || {})['係'] || '', admin: familyRows.some((x) => famIdOf_(x) === f.id && isAdminRow_(x)), kids: f.kids, pending: f.pending || undefined })),
     scriptUrl: ctx.admin ? scriptEditorUrl_() : '',
     sheetUrl: ctx.admin ? 'https://docs.google.com/spreadsheets/d/' + requireProp_('SPREADSHEET_ID') + '/edit' : '',
     photoFolderUrl: ctx.admin ? photoFolderUrl_() : '',
@@ -3044,7 +3051,7 @@ function buildState_(ctx) {
     fees: feesFor_(ctx, children),
     docs: readRows_(SHEETS.DOCS).filter((x) => x.id && raceKeys[x.eventKey]).map((x) => ({ id: x.id, key: x.eventKey, kind: x['種類'], name: x['名前'], url: x.URL, file: x['ファイルID'], type: x['形式'], by: x['追加者'], at: x['日時'] })),
     history: readRows_(SHEETS.HISTORY).filter((x) => raceKeys[x.eventKey]).map((x) => ({ key: x.eventKey, at: x['日時'], by: x['表示名'], text: x['内容'] })).reverse(),
-    choices: { races: CHOICES.RACES, items: CHOICES.ITEMS, targets: CHOICES.TARGETS, reasons: CHOICES.ABSENCE_REASONS, deadlineDays: CONFIG.DEADLINE_DAYS_BEFORE, practiceTimes: CONFIG.PRACTICE_TIMES, rounds: CHOICES.ROUNDS, applyHow: CHOICES.APPLY_HOW, docKinds: CHOICES.DOC_KINDS, warmMinutes: CONFIG.WARM_UP_MINUTES_BEFORE_CALL, dutyGuide: CONFIG.DUTY_GUIDE || [], videoKinds: VIDEO_KINDS, botId: botBasicId_(), absencePush: CONFIG.ABSENCE_PUSH_TO_ADMINS },
+    choices: { races: CHOICES.RACES, items: CHOICES.ITEMS, itemNotes: CHOICES.ITEM_NOTES || {}, targets: CHOICES.TARGETS, reasons: CHOICES.ABSENCE_REASONS, deadlineDays: CONFIG.DEADLINE_DAYS_BEFORE, practiceTimes: CONFIG.PRACTICE_TIMES, rounds: CHOICES.ROUNDS, applyHow: CHOICES.APPLY_HOW, docKinds: CHOICES.DOC_KINDS, warmMinutes: CONFIG.WARM_UP_MINUTES_BEFORE_CALL, dutyGuide: CONFIG.DUTY_GUIDE || [], videoKinds: VIDEO_KINDS, botId: botBasicId_(), absencePush: CONFIG.ABSENCE_PUSH_TO_ADMINS },
   };
 }
 
@@ -3068,8 +3075,11 @@ function familiesList_(familyRows, children) {
   });
   // 空白入りで登録された子の名字（「海野 そら」→ 海野）。空白なしの子の名字さがしに使う
   const knownSur = children.map((c) => String(c.name).trim().split(/[\s　]+/)).filter((x) => x.length > 1).map((x) => x[0]);
+  // 名簿にいて、保護者がまだ選んでいない子も、当番の候補に（家族ID は 'kid:名前'。保護者が選んだら、読むときにその家族へ結びつく）
+  const linked = new Set(); Object.keys(byId).forEach((id) => byId[id].kids.forEach((c) => linked.add(c)));
+  children.filter((c) => !linked.has(c) && !c.parents.length).forEach((c) => (byId['kid:' + c.name] = { id: 'kid:' + c.name, parents: [], userIds: [], kids: [c], pending: true }));
   return Object.keys(byId).map((id) => byId[id]).filter((x) => x.kids.length)
-    .map((x) => ({ id: x.id, label: familyLabel_(x.kids.sort((a, b) => b.grade - a.grade).map((c) => c.name), x.parents, knownSur), parents: x.parents, userIds: x.userIds, kids: x.kids.map((c) => c.name) }))
+    .map((x) => ({ id: x.id, label: familyLabel_(x.kids.sort((a, b) => b.grade - a.grade).map((c) => c.name), x.parents, knownSur), parents: x.parents, userIds: x.userIds, kids: x.kids.map((c) => c.name), pending: !!x.pending }))
     .sort((a, b) => (a.label < b.label ? -1 : 1));
 }
 

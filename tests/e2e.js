@@ -309,7 +309,9 @@ async function openPortal(browser, gas, userId, name) {
       await a.shot('6-duty');
       await a.click('[data-nav="events"]');
       await a.click('.ev:has-text("秋季記録会")');
-      await a.click('[data-duty="U2"]');
+      // 大会当番は「手続き」タブで決める（運営の仕事）。概要からはボタンで移る
+      await a.click('#secDuty [data-et="手続き"]');
+      await a.click('#secDuty.rc-duty [data-duty="U2"]');
       await a.idle();
       assert.ok(gas.rows('当番').some((d) => d['種類'] === '大会' && d['家族ID'] === 'U2'));
     });

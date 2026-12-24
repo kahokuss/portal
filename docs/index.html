@@ -785,6 +785,23 @@ body.staffsite .sitesw { background: #f6f3fc; }
 .lflow { display: grid; gap: 0; } .lflow .lrow { display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: start; padding: 6px 0; } .lflow .lrow.mine { background: #fffbe6; border-radius: 8px; }
 .lflow .ln { font-size: 12px; color: var(--muted); text-align: right; padding-top: 3px; } .lflow .lpass { font-size: 11.5px; color: var(--muted); padding: 0 0 0 30px; }
 .fwho.w-duty { background: #eaf6ee; border-color: #8cc5a0; color: #2b6e43; }
+/* 係の色：会長＝紫・運営＝緑・大会申込＝青・会計＝橙 */
+:root { --rc-all: #9b5fb8; --rc-duty: #3f9a63; --rc-race: #4f84c4; --rc-money: #d48a1c; }
+.card.rc { border-left: 5px solid var(--rcc, var(--line)); background: color-mix(in srgb, var(--rcc) 9%, var(--surface)); }
+.card.rc .stools button, .card.rc .opsit { background: color-mix(in srgb, var(--rcc) 4%, var(--surface)); border-color: color-mix(in srgb, var(--rcc) 35%, var(--line)); }
+.rc-data { --rcc: #6b7a90; }
+.rc-all { --rcc: var(--rc-all); } .rc-duty { --rcc: var(--rc-duty); } .rc-race { --rcc: var(--rc-race); } .rc-money { --rcc: var(--rc-money); }
+.staffnav button.rc-all, .staffnav button.rc-duty, .staffnav button.rc-race, .staffnav button.rc-money { border-top: 3px solid transparent; }
+.staffnav button[aria-current].rc-all, .staffnav button[aria-current].rc-duty, .staffnav button[aria-current].rc-race, .staffnav button[aria-current].rc-money { border-top-color: var(--rcc); color: var(--rcc); }
+.staffnav button .snavi { border-bottom: 3px solid var(--rcc, transparent); border-radius: 2px; }
+@media (prefers-color-scheme: dark) {
+  :root { --rc-all: #c08ad8; --rc-duty: #6cc58f; --rc-race: #7fb0ea; --rc-money: #efb04f; }
+  .fwho { background: #262233; border-color: #3a3550; color: #e6e1f5; }
+  .fwho.w-money { background: #3a2c12; border-color: #7a5a22; color: #f3c97a; }
+  .fwho.w-race { background: #172a40; border-color: #35567f; color: #9cc3f0; }
+  .fwho.w-duty { background: #15301f; border-color: #2f6b45; color: #9bd8b0; }
+  .fwho.w-all { background: #2d1c38; border-color: #6b3f80; color: #d9b2ec; }
+}
 .stools .stg { grid-column: 1 / -1; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 6px; }
 .stools .stg.main { color: var(--staff); }
 .stools button.sub2 { opacity: .85; font-weight: 500; }
@@ -914,9 +931,9 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "8fa1da755d";
+var BUILD = "1561475116";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
-var EXPECT_SERVER = "d0fc66750e";
+var EXPECT_SERVER = "94497f2d40";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
 var LITE = true;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
@@ -1730,7 +1747,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       else {
         h += '<section class="card" id="secInfo"><dl class="kv">' + (det.meetTime || det.meetPlace ? '<dt>集合</dt><dd><b>' + esc([det.meetTime, det.meetPlace].filter(Boolean).join(' ')) + '</b></dd>' : '') +
           '<dt>参加費</dt><dd>' + (det.fee ? '1' + feeUnit(det) + ' ' + yen(det.fee) : 'なし') + '</dd>' + 
-          (det.races.length ? '<dt>種目</dt><dd>' + esc(det.races.join('・')) + '</dd>' : '') + (det.items.length ? '<dt>持ち物</dt><dd>' + det.items.map(esc).join('<br>') + '</dd>' : '') +
+          (det.races.length ? '<dt>種目</dt><dd>' + esc(det.races.join('・')) + '</dd>' : '') + (det.items.length ? '<dt>持ち物</dt><dd>' + det.items.map(function (x) { return '<div><b>' + esc(x) + '</b>' + (itemNote(x) ? '<span class="sub">' + esc(itemNote(x)) + '</span>' : '') + '</div>'; }).join('') + '</dd>' : '') +
           (det.notes ? '<dt>注意</dt><dd>' + esc(det.notes) + '</dd>' : '') + '</dl><div class="between"><span class="hint">' + (LITE ? 'まちがい・漏れに気づいたら、コメントで役員に知らせてください</span><button class="btn small ghost" id="noteWrong" type="button" style="flex:none">知らせる</button>' : 'まちがい・漏れに気づいたら、だれでも直せます（直したところは下の「履歴」に残ります）</span><button class="btn small ghost" id="editRace" type="button" style="flex:none">案内を直す</button>') + '</div></section>';
       }
       h += (e.date >= addDays(ST.today, -1) && e.date <= addDays(ST.today, 1) ? '' : jinchiCard(e)) + docsCard(e) + dutyCard(e) + commentsCard(e) + historyCard(e) +
@@ -1739,7 +1756,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (S.etab === 'エントリー') h += entryHtml(e);
     if (S.etab === 'タイムテーブル') h += timetableHtml(e);
     if (S.etab === 'わが家') h += entryHtml(e, true) + timetableHtml(e);
-    if (S.etab === '手続き') h += (ST.me.admin ? raceStaffCard(e) : '') + tasksHtml(e);
+    if (S.etab === '手続き') h += tasksHtml(e) + (ST.me.admin && !LITE ? dutyCard(e, true) : '') + (ST.me.admin ? raceStaffCard(e) : '');
     if (S.etab === '写真') h += photosTab(e);
     if (S.etab === '結果') h += resultsTab(e);
     if (S.etab === '種目') h += racesTab(e);
@@ -1951,7 +1968,15 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         (S.pc ? '<div class="big" style="font-size:2rem;letter-spacing:.3em;text-align:center">' + esc(S.pc.code) + '</div><div class="hint" style="text-align:center">' + S.pc.minutes + '分間・1回だけ使えます。人に見せないでください。</div>' : '<button class="btn small ghost" type="button" id="pcCodeBtn" style="justify-self:start">番号を出す</button>') + '</section>' +
       '<section class="card"><h2>ログイン</h2><div class="sub">' + esc(ST.me.name) + 'さんのLINEでログインしています。このページは' + esc(ST.club) + 'のLINEグループのメンバーだけが見られます。家族のスマホで使うときは、ログアウトしてからそれぞれのLINEでログインしてください。</div><button class="btn small ghost" id="logout" type="button" style="justify-self:start">ログアウト</button></section>';
     view.innerHTML = h;
-    if ((typeof NO_LINE !== 'undefined' && NO_LINE)) view.querySelectorAll('#view > section').forEach(function (sec) { var t = (sec.querySelector('h2') || {}).textContent || ''; if (/^(家族|役員|管理者|PCでも使う|ログイン)/.test(t)) sec.remove(); });
+    if ((typeof NO_LINE !== 'undefined' && NO_LINE)) {
+      view.querySelectorAll('#view > section').forEach(function (sec) { var t = (sec.querySelector('h2') || {}).textContent || ''; if (/^(家族|役員|管理者|PCでも使う|ログイン)/.test(t)) sec.remove(); });
+      // 端末ごとに「お子さんをえらぶ」。まちがえたら、ここからえらびなおす
+      if (!STAFF_SITE) {
+        view.insertAdjacentHTML('afterbegin', '<section class="card" id="repick"><div class="between"><div><div class="sub">この端末のお子さん</div><b>' + esc(ST.me.children.map(function (k) { return k.name; }).join('・') || '（なし）') + '</b></div>' +
+          '<button class="btn small ghost" type="button" id="repickBtn" style="flex:none">えらびなおす</button></div><div class="hint">ちがうお子さんを選んでいたときは、ここから直せます（ほかの端末には影響しません）。</div></section>');
+        document.getElementById('repickBtn').addEventListener('click', function () { clearKey(); showLogin(); window.scrollTo(0, 0); });
+      }
+    }
     view.querySelectorAll('[data-kn]').forEach(function (el) { el.addEventListener('input', function () { rows[+this.dataset.kn].name = this.value; }); });
     on('[data-kgc]', function () { var p = this.dataset.kgc.split('|'); rows[+p[0]].grade = +p[1]; render(); });
     on('[data-ksc]', function () { var p = this.dataset.ksc.split('|'); rows[+p[0]].sex = rows[+p[0]].sex === p[1] ? '' : p[1]; render(); });
@@ -1997,6 +2022,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (S.admin === 'ledger') return adminLedger();
     if (S.admin === 'budget') return adminBudget();
     if (S.admin === 'lineset') return adminLineSet();
+    if (S.admin === 'master') return adminMaster();
     if (S.admin === 'respick') return adminResPick();
     if (S.admin === 'racefees') return adminRaceFees();
     if (S.admin === 'export') return adminExport();
@@ -2060,6 +2086,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // （役員ページだけ：linkCard）
   /** Cloudflare 版：鳥取陸協HPの新着（毎朝自動で確認）と、役員グループLINEへのお知らせの設定 */
   // （役員ページだけ：jaafCard）
+  /** データの登録・修正：名簿・家族・予定・当番・記録・お金のもとになる情報を、1か所から開く（係の色つき） */
+  // （役員ページだけ：adminMaster）
   /** 管理者：役員グループLINEに陸協HPの新着を知らせる設定 */
   // （役員ページだけ：adminLineSet）
   // （役員ページだけ：fillJaaf）
@@ -2067,8 +2095,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // （役員ページだけ：staffHome）
   /** 管理：来年への引き継ぎの一覧（大会のページが一覧にない、去年の大会の分もここで書ける） */
   // （役員ページだけ：adminNotes）
-  function backBtn() { return '<button class="link" id="aBack" type="button">' + (STAFF_SITE && !S.adminAll ? '‹ 係のページ' : '‹ 管理メニュー') + '</button>'; }
-  function bindBack() { on('#aBack', function () { S.admin = 'menu'; S.toast = ''; render(); }); }
+  function backBtn() { return '<button class="link" id="aBack" type="button">' + (S.fromMaster && S.admin !== 'master' ? '‹ データの登録・修正' : STAFF_SITE && !S.adminAll ? '‹ 係のページ' : '‹ 管理メニュー') + '</button>'; }
+  function bindBack() { on('#aBack', function () { S.admin = S.fromMaster ? 'master' : 'menu'; S.fromMaster = false; S.toast = ''; render(); window.scrollTo(0, 0); }); }
 
   // ---- 大会の種目を学年・男女ごとに（「100m（3年男子）」の形で持つ。エントリーではその子に合う種目だけ出る） ----
   function gradeLabel(gs) {
@@ -2133,6 +2161,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     });
     on('#rbPrompt', function () { copyText('この大会要項の写真から、小学生の種目を「学年,男女,種目」のCSVにしてください。1行目は見出し「学年,男女,種目」。学年は数字（2学年まとめてなら「5・6」）、男女は「男子」「女子」「男女」のどれか、種目は「100m」「走幅跳」「ジャベボール投」「4×100mR」のように。CSVだけを出してください。'); });
   }
+  /** 持ち物の説明つき（アスリートビブス → 陸協に登録した子の番号カード…） */
+  function itemNote(x) { return ((ST.choices && ST.choices.itemNotes) || {})[x] || ''; }
   function newDraft() { return { key: '', from: '', title: '', type: '大会', date: '', place: '', meetTime: '', meetPlace: '', target: '全員', fee: '', deadline: '', races: [], items: ['ユニフォーム', 'アスリートビブス', '水筒'], notes: '', autoDeadline: true, organizer: '', applyBy: '', applyHow: '', payBy: '', collectBy: '', feeUnit: '人', reception: '', url: '' }; }
   function draftFrom(e) {
     var det = e.detail || {};
@@ -2203,7 +2233,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       '<div class="lbl">種目（タップで選ぶ）</div><div class="choice">' + ST.choices.races.concat(D.races.filter(function (x) { return ST.choices.races.indexOf(x) < 0 && !raceQual(x); })).map(function (x) { return '<button type="button" data-tog="races|' + esc(x) + '" aria-pressed="' + (D.races.indexOf(x) >= 0) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
       '<div class="row"><input id="d-race-new" placeholder="ほかの種目（例：2km、60mH）" style="flex:1"><button class="btn small" type="button" id="d-race-add">＋ 足す</button></div>' +
       raceSpecHtml(D) +
-      '<div class="lbl">持ち物（タップで選ぶ）</div><div class="choice">' + ST.choices.items.concat(D.items.filter(function (x) { return ST.choices.items.indexOf(x) < 0; })).map(function (x) { return '<button type="button" data-tog="items|' + esc(x) + '" aria-pressed="' + (D.items.indexOf(x) >= 0) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+      '<div class="lbl">持ち物（タップで選ぶ）</div><div class="choice">' + ST.choices.items.concat(D.items.filter(function (x) { return ST.choices.items.indexOf(x) < 0; })).map(function (x) { return '<button type="button" data-tog="items|' + esc(x) + '" aria-pressed="' + (D.items.indexOf(x) >= 0) + '"' + (itemNote(x) ? ' title="' + esc(itemNote(x)) + '"' : '') + '>' + esc(x) + '</button>'; }).join('') + '</div>' +
+        '<details class="hint"><summary>まぎらわしい持ち物</summary><ul style="margin:4px 0 0;padding-left:1.2em;line-height:1.7">' + ['ユニフォーム', 'アスリートビブス', 'ゼッケン'].filter(itemNote).map(function (x) { return '<li><b>' + esc(x) + '</b>：' + esc(itemNote(x)) + '</li>'; }).join('') + '</ul>年度や「登録者だけ」などの条件は、持ち物に足さず「注意」に書いてください。</details>' +
       '<label>注意・連絡<textarea id="d-notes"' + cls('notes') + ' placeholder="例：寒さ対策にロングタイツ可">' + esc(D.notes) + '</textarea></label>' +
       '<div class="lbl" style="margin-top:6px;font-weight:700;color:var(--fg)">主催者への申込み（役員・当番用）</div>' +
       '<label>主催<input id="d-organizer"' + cls('organizer') + ' value="' + esc(D.organizer) + '" placeholder="例：〇〇陸上競技協会"></label>' +
@@ -2304,6 +2335,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function copyText(t) {
     try { navigator.clipboard.writeText(t).then(function () { S.toast = '✅ コピーしました'; S.toastErr = false; render(); }, function () { prompt('コピーしてください', t); }); } catch (err) { prompt('コピーしてください', t); }
   }
+  document.addEventListener('click', function (ev) { var t = ev.target.closest && ev.target.closest('[data-scrollto]'), el = t && document.getElementById(t.dataset.scrollto); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   document.addEventListener('click', function (ev) { var g = ev.target.closest && ev.target.closest('[data-goadmin]'); if (g) { goTo({ admin: g.dataset.goadmin }); window.scrollTo(0, 0); } });
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-copytext]'); if (b) copyText(b.dataset.copytext); });
   function bindCopy() {
@@ -2486,12 +2518,16 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     return compact ? '<div class="rtodo">' + head + body + '</div>' : '<section class="card rtodo" style="margin-top:0;border-top:0">' + head + body + '</section>';
   }
 
-  function dutyCard(e) {
+  /** 係の色：会長＝紫・運営＝緑・大会申込＝青・会計＝橙。見出しの札と、カードの左の線 */
+  function roleChip(id) { var r = ROLES.filter(function (x) { return x.id === id; })[0]; return r ? ' <span class="fwho w-' + id + '">' + r.icon + ' ' + esc(r.t) + '</span>' : ''; }
+  function dutyCard(e, edit) {
     var type = dutyType(e), list = dutyOf(e.key);
-    var h = '<section class="card" id="secDuty"><h2>' + type + '当番' + (list.length ? '' : '<small>まだ決まっていません</small>') + '</h2>';
+    // 大会の当番を決めるのは「手続き」タブで（運営の仕事）。概要では、だれが当番かだけ
+    var adm = ST.me.admin && !LITE && !e.cancelled, editHere = adm && (type !== '大会' || edit);
+    var h = '<section class="card' + (editHere ? ' rc rc-duty' : '') + '" id="secDuty"><h2>' + type + '当番' + (list.length ? '' : '<small>まだ決まっていません</small>') + (editHere ? roleChip('duty') : '') + '</h2>';
     if (list.length) h += '<div class="row">' + list.map(function (x) { return '<span class="pill ' + (x.fam === ST.me.fam ? 'p-race' : 'p-gray') + '">🏠 ' + esc(famName(x.fam)) + esc(roleTag(x)) + (x.fam === ST.me.fam ? '（わが家）' : '') + '</span>' + (x.fam !== ST.me.fam && swapOf(e.key, x.fam) ? ' <button class="btn small" type="button" data-swapvol="' + swapOf(e.key, x.fam).id + '">🙋 代わりに入る</button>' : ''); }).join(' ') + '</div>';
     if (list.some(function (x) { return x.fam === ST.me.fam; })) h += '<div class="row">' + swapBtn(e.key) + '</div>';
-    if (type === '大会' && ST.me.admin && !LITE && list.length >= 2) h += '<div class="row"><button class="btn small ghost" type="button" data-rolesw="' + esc(e.key + '|' + list[list.length - 1].fam) + '">メインとサブを入れかえる</button></div>';
+    if (type === '大会' && editHere && list.length >= 2) h += '<div class="row"><button class="btn small ghost" type="button" data-rolesw="' + esc(e.key + '|' + list[list.length - 1].fam) + '">メインとサブを入れかえる</button></div>';
     if (type === '大会') h += '<div class="hint">大会当番は、メインとサブの2家族です。</div>';
     if (type === '練習') {
       // 次の練習の当番（カギをかけて返す人）
@@ -2499,10 +2535,11 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       if (nx) h += '<div class="sub">🔑 次回の当番（施錠・カギの返却）：<b>' + esc(dutyText(nx.key)) + '</b>（' + md(nx.date) + '）</div>';
       if (ST.choices.dutyGuide && ST.choices.dutyGuide.length) h += '<details class="hint"><summary>当番の仕事</summary><ul style="margin:4px 0 0;padding-left:1.2em;line-height:1.7">' + ST.choices.dutyGuide.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details>';
     }
-    if (ST.me.admin && !e.cancelled) {
+    if (adm && !editHere) h += '<div class="row"><button class="btn small ghost" type="button" data-et="手続き">🧹 当番を決める（手続き）›</button></div>';
+    if (editHere) {
       var fams = dutyQueue(type, e.key).map(function (r) { r.on = list.some(function (x) { return x.fam === r.f.id; }); return r; });
       h += fams.length ? '<div class="lbl">タップで当番にする・外す（当番の順番：回数が少ない家族から）</div><div class="choice duty">' + fams.map(function (x) {
-        return '<button type="button" data-duty="' + esc(x.f.id) + '" data-on="' + (x.on ? '' : '1') + '" aria-pressed="' + x.on + '">' + esc(x.f.label) + '<small>今年度' + x.fy + '回' + (x.last ? '・前回 ' + md(x.last) : '') + (x.next && x.next !== e.date ? '・次 ' + md(x.next) : '') + '</small></button>';
+        return '<button type="button" data-duty="' + esc(x.f.id) + '" data-on="' + (x.on ? '' : '1') + '" aria-pressed="' + x.on + '">' + esc(x.f.label) + '<small>' + (x.f.pending ? '保護者まだ・' : '') + '今年度' + x.fy + '回' + (x.last ? '・前回 ' + md(x.last) : '') + (x.next && x.next !== e.date ? '・次 ' + md(x.next) : '') + '</small></button>';
       }).join('') + '</div>' : '<div class="hint">お子さんを登録した家族がここに出ます。</div>';
     }
     return h + '</section>' + (type === '大会' && !(ST.me.admin && !LITE) ? raceStaffCard(e) : '');
@@ -2511,7 +2548,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function raceStaffCard(e) {
     var list = staffOf(e.key);
     if (!ST.me.admin && !list.length) return '';
-    var h = '<section class="card" id="secRaceStaff"><h2>🛠 この大会の大会係' + (list.length ? '' : '<small>まだ決まっていません</small>') + '</h2>';
+    var h = '<section class="card' + (ST.me.admin ? ' rc rc-race' : '') + '" id="secRaceStaff"><h2>🛠 この大会の大会係' + (list.length ? '' : '<small>まだ決まっていません</small>') + (ST.me.admin ? roleChip('race') : '') + '</h2>';
     if (list.length) h += '<div class="row">' + list.map(function (x) { return '<span class="pill ' + (x.fam === ST.me.fam ? 'p-race' : 'p-gray') + '">🏠 ' + esc(famName(x.fam)) + (x.fam === ST.me.fam ? '（わが家）' : '') + '</span>'; }).join(' ') + '</div>';
     h += '<div class="hint">大会係の家族は、役員でなくても、この大会の手続き・種目・時刻表・結果を入力できます（LINEでログインするだけ。番号はいりません）。</div>';
     if (ST.me.admin && !e.cancelled) h += ST.families.length ? '<div class="lbl">タップで大会係にする・外す</div><div class="choice duty">' + ST.families.map(function (f) {
@@ -3726,7 +3763,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var dn = dutyOf(e.key);
     steps.push({ label: '大会当番', done: dn.length >= 2, html: '<section class="card"><h2>大会当番を決める（運営）' + (dn.length >= 2 ? '<span class="pill p-ok">済</span>' : '<span class="pill p-warn">' + dn.length + '/2人</span>') + '</h2>' +
       '<div class="sub">大会ごとに保護者2名。当日は場所取り・受付・プログラム購入・2種目同時出場届・欠場届・リレーオーダーなど。</div><div class="sub">いま：<b>' + (dn.length ? esc(dutyText(e.key)) : 'まだ決まっていません') + '</b></div>' +
-      (man && !LITE ? '<button class="link" type="button" data-goadmin="dutycal">当番カレンダーで決める ›</button>' : '') + '</section>' });
+      (man && !LITE ? '<span class="row"><button class="btn small" type="button" data-scrollto="secDuty">↓ 下の「大会当番」で決める</button><button class="link" type="button" data-goadmin="dutycal">当番カレンダー ›</button></span>' : '') + '</section>' });
     steps.push({ label: 'プログラム', done: tdone('プログラム'), html: taskCard(e, 'プログラム', 'プログラム・組み合わせ', 'プログラムや番組編成が出たら写真を載せ、「時刻表」に時刻を入れてください。', man) });
     var teams = relayTeams(e);
     if (teams.length || eventRaces(e).some(isRelay)) {
@@ -6302,7 +6339,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var ops = opsChecks();
     nav.innerHTML = ROLES.map(function (r) {
       var n = ops.filter(function (x) { return r.areas.indexOf(x.area) >= 0; }).length, cur = S.tab === 'admin' && (S.staffTab || myRoleDefault()) === r.id;
-      return '<button type="button" data-snav="' + r.id + '"' + (cur ? ' aria-current="page"' : '') + '>' + (n ? '<span class="badge">' + n + '</span>' : '') + '<span class="snavi" aria-hidden="true">' + r.icon + '</span><span>' + r.t + '</span></button>';
+      return '<button type="button" class="rc-' + r.id + '" data-snav="' + r.id + '"' + (cur ? ' aria-current="page"' : '') + '>' + (n ? '<span class="badge">' + n + '</span>' : '') + '<span class="snavi" aria-hidden="true">' + r.icon + '</span><span>' + r.t + '</span></button>';
     }).join('');
     nav.querySelectorAll('[data-snav]').forEach(function (b) { b.addEventListener('click', function () { S.tab = 'admin'; S.admin = 'menu'; S.adminAll = false; S.event = null; S.staffTab = this.dataset.snav; S.toast = ''; render(); window.scrollTo(0, 0); }); });
   }
@@ -6483,11 +6520,14 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         (msg ? '<div class="toast err">' + esc(msg) + '</div>' : '') + '</section>';
       h += list.length ? '<section class="card"><h2>お子さんをえらぶ<small>' + list.length + '</small></h2><div class="list">' + list.map(function (f) {
         return '<button type="button" class="opsit" data-pickfam="' + esc(f.id) + '"><span class="main"><b>' + esc(f.kids.join('・')) + '</b></span><span class="go">›</span></button>';
-      }).join('') + '</div><div class="hint">名前がないときは、役員に名簿へ入れてもらってください。</div></section>'
+      }).join('') + '</div><div class="hint">名前がないときは、役員に名簿へ入れてもらってください。まちがえて選んでも、「わが家」からえらびなおせます。</div></section>'
         : '<section class="card"><div class="sub">まだ名簿がありません。役員ページから名簿を入れてください。</div><a class="btn" href="staff/" style="text-decoration:none">役員ページへ</a></section>';
       view.innerHTML = h;
       view.querySelectorAll('[data-pickfam]').forEach(function (b) {
-        b.addEventListener('click', function () { rpc('pick', { id: b.dataset.pickfam }, go, function (err) { showPicker(err.message); }); });
+        b.addEventListener('click', function () {
+          if (!confirm('「' + b.textContent.replace(/›$/, '').trim() + '」でよいですか？\n（まちがえても、あとで「わが家」からえらびなおせます）')) return;
+          rpc('pick', { id: b.dataset.pickfam }, go, function (err) { showPicker(err.message); });
+        });
       });
     }, ng);
   }

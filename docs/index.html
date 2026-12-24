@@ -46,6 +46,13 @@ body.staffsite .top .btn.ghost, body.staffsite #reload { background: rgba(255,25
 body.staffsite .nav { background: #f6f3fc; }
 body.staffsite .nav button[aria-current="page"] { color: #5b3fa8; }
 @media (prefers-color-scheme: dark) {
+  .fwho { background: #262233; border-color: #3a3550; color: #e6e1f5; }
+  .fwho.w-money { background: #3a2c12; border-color: #7a5a22; color: #f3c97a; }
+  .fwho.w-race { background: #172a40; border-color: #35567f; color: #9cc3f0; }
+  .fwho.w-duty { background: #15301f; border-color: #2f6b45; color: #9bd8b0; }
+  .fwho.w-all { background: #2d1c38; border-color: #6b3f80; color: #d9b2ec; }
+  .fwho.w-fam { background: #262233; }
+  .lflow .lrow.mine { background: #2d2a17; }
   body.staffsite { --track: #b39af0; --track-soft: #2d2445; --bg: #14111c; --sky: #8fa2f0; --sky-soft: #1f2440; }
   body.staffsite .top { background: linear-gradient(135deg, #2a1f4d, #3d2a78); }
   body.staffsite .nav { background: #1b1726; }
@@ -755,6 +762,7 @@ tr.sel td { background: var(--sky-soft); }
 .sitesw a.ss-p[aria-current] { background: var(--track); border-color: var(--track); color: #fff; }
 .sitesw a.ss-s[aria-current] { background: #5b3fa8; border-color: #5b3fa8; color: #fff; }
 body.staffsite .sitesw { background: #f6f3fc; }
+@media (prefers-color-scheme: dark) { body.staffsite .sitesw { background: #1b1726; } }
 /* 説明・手順のカード：入力のカードとまちがえないよう、色と見出しの札で分ける */
 .card.howto { background: var(--sky-soft); border: 1.5px dashed var(--sky); box-shadow: none; }
 .card.howto > h2 { color: var(--sky); justify-content: flex-start; }
@@ -906,7 +914,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "4c25fd8f66";
+var BUILD = "3527cb6919";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "d0fc66750e";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -1269,6 +1277,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   };
   function injectGuide() {
     var key = S.tab, text = GUIDES[key];
+    if (key === 'admin' && typeof NO_LINE !== 'undefined' && NO_LINE) return; // Cloudflare 版の役員ページは説明なし（やることを上に）
     if (!text || (key === 'events' && S.event) || (key === 'admin' && S.admin !== 'menu' && S.admin)) return;
     try { if (localStorage.getItem('guide:' + key) === '1') return; } catch (x) { return; }
     view.insertAdjacentHTML('afterbegin', '<div class="guide"><span>' + esc(text) + '</span><button type="button" class="icon-btn" id="guideOff" aria-label="閉じる">×</button></div>');
@@ -1984,6 +1993,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (S.admin === 'sheet') return adminSheet();
     if (S.admin === 'ledger') return adminLedger();
     if (S.admin === 'budget') return adminBudget();
+    if (S.admin === 'lineset') return adminLineSet();
     if (S.admin === 'respick') return adminResPick();
     if (S.admin === 'racefees') return adminRaceFees();
     if (S.admin === 'export') return adminExport();
@@ -2031,7 +2041,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // ---- 役員ページ：係ごとに「今やること」と道具だけ ----
   // 保護者会役員の業務（役割表）に合わせた4つの係。who は「係」欄の文字で判定（副会長は担当で分ける）
   var ROLES = [
-    { id: 'all', t: '会長', name: '会長', icon: '🏛', who: /(^|[^副])会長/, areas: ['会長', '了承', 'メンバー', '安全', 'しくみ'], tools: [['notice', '📣 お知らせ・集合時間の周知', '主な仕事'], ['members', '👥 メンバー・役員と係', '主な仕事'], ['roster', '📝 名簿（入部届・子ども）', '主な仕事'], ['nearmiss', '⚠ ヒヤリハット', '見る・対応する'], ['polls', '🗳 アンケート', '見る・対応する'], ['testfam', '🧪 テスト家族（親A〜E）', '試す']] },
+    { id: 'all', t: '会長', name: '会長', icon: '🏛', who: /(^|[^副])会長/, areas: ['会長', '了承', 'メンバー', '安全', 'しくみ'], tools: [['notice', '📣 お知らせ・集合時間の周知', '主な仕事'], ['members', '👥 メンバー・役員と係', '主な仕事'], ['roster', '📝 名簿（入部届・子ども）', '主な仕事'], ['nearmiss', '⚠ ヒヤリハット', '見る・対応する'], ['polls', '🗳 アンケート', '見る・対応する'], ['lineset', '🔔 役員グループLINEの設定（管理者）', '設定'], ['testfam', '🧪 テスト家族（親A〜E）', '試す']] },
     { id: 'duty', t: '運営', name: '副会長（運営担当）', icon: '🧹', who: /運営|当番|記録|用具/, areas: ['当番', '連絡', '予定', '記録'], tools: [['practice', '① 📅 練習の予定をつくる', '当番表をつくる（練習・大会当番）'], ['dutycal', '② 🗓 当番カレンダー（輪番・自動）', '当番表をつくる（練習・大会当番）'], ['duty', '🔢 当番の順番（並べかえ）・当番表の貼り付け', '当番表をつくる（練習・大会当番）'], ['absences', '🙋 休みの連絡を確認', '当番表をつくる（練習・大会当番）'], ['records', '📈 記録・自己ベスト表', 'ベスト記録の管理'], ['respick', '🏅 大会の結果を入れる（大会を選ぶ）', 'ベスト記録の管理'], ['tmpick', '⏱ 練習のタイムを記録する', 'ベスト記録の管理'], ['export', '📤 ベスト記録を書き出す（Excel・CSV・PDF）', 'ベスト記録の管理'], ['dash', '📊 記録ダッシュボード', 'ベスト記録の管理'], ['testfam', '🧪 テスト家族', '試す']] },
     { id: 'race', t: '大会申込', name: '副会長（大会出場申込等担当）', icon: '🏁', who: /大会|申込/, areas: ['大会'], tools: [['race', '➕ 大会を登録（部内の出欠とりまとめ表）', '主な仕事'], ['_nextrace', '🏃 次の大会のページ（出欠・種目・申込・手続き）', '主な仕事'], ['ttb', '⏱ タイムテーブル（主催者からのプログラム）', '主な仕事'], ['notes', '📌 来年への引き継ぎ', '見る・メモ'], ['testfam', '🧪 テスト家族（大会申込を試す）', '試す']] },
     { id: 'money', t: '会計', name: '会計', icon: '💴', who: /会計/, areas: ['お金'], tools: [['racefees', '🏁 大会参加費の集金（大会ごと）', '主な仕事'], ['fees', '💴 部費・スポーツ保険などの集金', '主な仕事'], ['ledger', '🧾 各種支払い・お金の出入り（領収書）', '主な仕事'], ['budget', '📊 部費予算・執行管理・総会資料（予算・決算）', '主な仕事']] },
@@ -2047,7 +2057,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // （役員ページだけ：linkCard）
   /** Cloudflare 版：鳥取陸協HPの新着（毎朝自動で確認）と、役員グループLINEへのお知らせの設定 */
   // （役員ページだけ：jaafCard）
+  /** 管理者：役員グループLINEに陸協HPの新着を知らせる設定 */
+  // （役員ページだけ：adminLineSet）
   // （役員ページだけ：fillJaaf）
+  // （役員ページだけ：bindStools）
   // （役員ページだけ：staffHome）
   /** 管理：来年への引き継ぎの一覧（大会のページが一覧にない、去年の大会の分もここで書ける） */
   // （役員ページだけ：adminNotes）

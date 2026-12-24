@@ -1376,7 +1376,7 @@ function handleStaff_(ev) {
  *   LINE_LOGIN_CHANNEL_SECRET … LINE ログインのチャネルシークレット（必須）
  */
 /** サーバー（Apps Script）の版。tools/build-pages.js が dist/Code.gs を作るときに入れる（画面の版とくらべて、古いままなら知らせる） */
-const SERVER_VERSION = '94497f2d40';
+const SERVER_VERSION = 'c3477fe22a';
 
 const CONFIG = {
   TIMEZONE: 'Asia/Tokyo',
@@ -3014,7 +3014,8 @@ function buildState_(ctx) {
       family: myFam ? myFam.parents : [ctx.name],
       children: children.filter((c) => c.parents.indexOf(ctx.userId) >= 0).map((c) => ({ name: c.name, grade: c.grade, sex: c.sex })),
     },
-    kids: children.map((c) => ({ name: c.name, grade: c.grade, sex: c.sex, free: !c.parents.length })),
+    // 保護者まだ：保護者がまだポータルを使っていない（役員がきょうだいをまとめただけの家族もふくむ）。「グループ確認」は、保護者が使いはじめた日時
+    kids: children.map((c) => ({ name: c.name, grade: c.grade, sex: c.sex, free: !c.parents.some((u) => familyRows.some((f) => f.userId === u && f['グループ確認'])) })),
     families: families.map((f) => ({ id: f.id, label: f.label, parents: f.parents, role: (familyRows.find((x) => famIdOf_(x) === f.id && x['係']) || {})['係'] || '', admin: familyRows.some((x) => famIdOf_(x) === f.id && isAdminRow_(x)), kids: f.kids, pending: f.pending || undefined })),
     scriptUrl: ctx.admin ? scriptEditorUrl_() : '',
     sheetUrl: ctx.admin ? 'https://docs.google.com/spreadsheets/d/' + requireProp_('SPREADSHEET_ID') + '/edit' : '',
@@ -3078,6 +3079,7 @@ function familiesList_(familyRows, children) {
   // 名簿にいて、保護者がまだ選んでいない子も、当番の候補に（家族ID は 'kid:名前'。保護者が選んだら、読むときにその家族へ結びつく）
   const linked = new Set(); Object.keys(byId).forEach((id) => byId[id].kids.forEach((c) => linked.add(c)));
   children.filter((c) => !linked.has(c) && !c.parents.length).forEach((c) => (byId['kid:' + c.name] = { id: 'kid:' + c.name, parents: [], userIds: [], kids: [c], pending: true }));
+  Object.keys(byId).forEach((id) => { if (!byId[id].pending) byId[id].pending = !familyRows.some((f) => famIdOf_(f) === id && f['グループ確認']); });
   return Object.keys(byId).map((id) => byId[id]).filter((x) => x.kids.length)
     .map((x) => ({ id: x.id, label: familyLabel_(x.kids.sort((a, b) => b.grade - a.grade).map((c) => c.name), x.parents, knownSur), parents: x.parents, userIds: x.userIds, kids: x.kids.map((c) => c.name), pending: !!x.pending }))
     .sort((a, b) => (a.label < b.label ? -1 : 1));

@@ -87,6 +87,12 @@ function families(g) {
   });
   return Object.values(groups).sort((a, b) => a.kids[0].localeCompare(b.kids[0], 'ja'));
 }
+/** 保護者が「わが家」をえらんだ（使いはじめた）日時。家族の「グループ確認」に入れる（LINE 版ではグループの確認日時） */
+function usedNow(g, userId) {
+  const sh = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('家族'), h = sh.data[0], c = h.indexOf('グループ確認');
+  const r = sh.data.find((x, i) => i && x[h.indexOf('userId')] === userId);
+  if (r && c >= 0 && !r[c]) r[c] = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+}
 function keyOf(g, userId) {
   const f = g.rows('家族').find((x) => x.userId === userId);
   return f && f['ポータルキー'] ? f['ポータルキー'] : null;
@@ -124,7 +130,9 @@ async function special(env, origin, action, p, key) {
       if (!x) throw new Error('見つかりません。もう一度えらんでください。');
       if (!/^kid:/.test(x.id)) {
         const u = g.rows('家族').find((f) => (f['家族ID'] || f.userId) === x.id);
-        return { key: keyOf(g, u.userId) || g.ctx.portalKeyFor_(u.userId, u['表示名'] || '', false) };
+        const k = keyOf(g, u.userId) || g.ctx.portalKeyFor_(u.userId, u['表示名'] || '', false);
+        usedNow(g, u.userId);
+        return { key: k };
       }
       // はじめて：この子の家族をつくって、子どもに結びつける（名前を打たなくていい）
       const kid = x.id.slice(4), userId = 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
@@ -132,6 +140,7 @@ async function special(env, origin, action, p, key) {
       const sh = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('子ども'), h = sh.data[0];
       const row = sh.data.find((r, i) => i && r[h.indexOf('名前')] === kid);
       const c = h.indexOf('保護者userId'); row[c] = [row[c], userId].filter(Boolean).join(',');
+      usedNow(g, userId);
       return { key: k };
     });
   }
@@ -144,6 +153,12 @@ async function special(env, origin, action, p, key) {
         const row = C.readRows_(C.SHEETS.CHILDREN).find((r) => r['名前'] === from);
         if (!row) return out.push('見つからない：' + from);
         C.renameKid_(row, to); out.push(from + ' → ' + to);
+      });
+      // 保護者が使っている印（used: [[家族ID, true/false]]）。役員がまとめただけの家族を「保護者まだ」に戻すときなど
+      (p.used || []).forEach(([fid, on]) => {
+        const fs = C.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('家族'), fh = fs.data[0], c = fh.indexOf('グループ確認');
+        fs.data.forEach((r, i) => { if (i && (r[fh.indexOf('家族ID')] || r[fh.indexOf('userId')]) === fid) r[c] = on ? (r[c] || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' ')) : ''; });
+        out.push((on ? '使っている：' : '保護者まだ：') + fid);
       });
       const sh = C.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('子ども'), h = sh.data[0];
       const col = (n) => h.indexOf(n), rowOf = (n) => sh.data.find((r, i) => i && r[col('名前')] === n);

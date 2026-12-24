@@ -7155,7 +7155,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     h += '<section class="card"><h2>家族と役員・係<small>' + order.length + '家族・役員 ' + order.filter(function (id) { return fams[id][0].admin; }).length + '家族</small></h2><div class="list">' + order.map(function (id) {
       var ps = fams[id], fi = finfo(id), adm = ps[0].admin, kids = ps.reduce(function (a, p) { p.kids.forEach(function (k) { if (a.indexOf(k) < 0) a.push(k); }); return a; }, []);
       var editing = S.roleEdit === id;
-      return '<div class="fam"><div class="between"><span><b>' + esc(kids.length ? kids.join('・') : ps.map(function (p) { return p.name; }).join('・')) + '</b>' + (adm ? ' <span class="pill p-race">役員</span>' : '') +
+      var famRow = (ST.families || []).filter(function (f) { return f.id === id; })[0];
+      return '<div class="fam"><div class="between"><span><b>' + esc(kids.length ? kids.join('・') : ps.map(function (p) { return p.name; }).join('・')) + '</b>' + (adm ? ' <span class="pill p-race">役員</span>' : '') + (famRow && famRow.pending ? ' <span class="pill p-warn">保護者まだ</span>' : '') +
         (fi.role ? ' <span class="pill p-ok">' + esc(fi.role) + '</span>' : '') + '</span>' +
         '<span class="row nowrap"><button class="btn small ghost" type="button" data-role="' + esc(id) + '">係</button><button class="btn small ' + (adm ? 'ghost' : 'ok') + '" type="button" data-admin="' + esc(ps[0].id) + '" data-on="' + (adm ? '' : '1') + '" data-name="' + esc(kids.join('・') || ps[0].name) + 'の家族" data-me="' + (ps.some(function (p) { return p.me; }) ? '1' : '') + '">' + (adm ? '役員から外す' : '役員にする') + '</button></span></div>' +
         (editing ? '<div class="row"><input id="roleIn" class="tmin" style="width:12em" value="' + esc(fi.role) + '" placeholder="例：会計、記録係"><button class="btn small" id="roleSave" type="button" data-fam="' + esc(id) + '">決める</button><button class="link" id="roleX" type="button">やめる</button></div><div class="quick">' +

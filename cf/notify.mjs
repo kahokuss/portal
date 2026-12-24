@@ -1,5 +1,5 @@
 // 鳥取陸協HPの自動チェック（毎朝）と、役員グループLINEへのお知らせ
-import { JAAF_URL, parseJaaf, diffJaaf } from './jaaf.mjs';
+import { JAAF_URL, jaafArchiveUrl, fiscalYear, parseJaaf, mergeJaaf, diffJaaf } from './jaaf.mjs';
 
 async function getMeta(env, k, def) { const r = await env.DB.prepare('SELECT v FROM meta WHERE k = ?1').bind(k).first(); return r ? JSON.parse(r.v) : def; }
 async function setMeta(env, k, v) { await env.DB.prepare('INSERT INTO meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, JSON.stringify(v)).run(); }
@@ -42,6 +42,17 @@ export async function lineWebhook(req, env) {
 // ---- 陸協HPのチェック ----
 function message(news, origin) {
   const lines = ['🔔 鳥取陸協HPの新着（' + md(jst().slice(0, 10)) + '）'];
+  // 新しい年度の一覧が出た日は、大会がまとめて増える → 1件ずつでなく、日付と大会名だけ
+  const races = news.filter((n) => n.kind === 'race');
+  if (races.length >= 8) {
+    const ys = races.map((n) => n.race.date).filter(Boolean).sort(), fy = ys.length ? (Number(ys[0].slice(5, 7)) >= 4 ? Number(ys[0].slice(0, 4)) : Number(ys[0].slice(0, 4)) - 1) : 0;
+    lines.push('', '📅 ' + (fy ? fy + '年度（R' + (fy - 2018) + '）の' : '') + '大会一覧が出ました（' + races.length + '大会）', '');
+    races.slice(0, 40).forEach((n) => lines.push(md(n.race.date) + ' ' + n.race.title));
+    if (races.length > 40) lines.push('ほか ' + (races.length - 40) + '大会');
+    news.filter((n) => n.kind !== 'race' && n.race.year).forEach((n) => n.docs.slice(0, 3).forEach((d) => lines.push('', '📄 ' + d.label + '\n' + encodeURI(decodeURI(d.url)))));
+    lines.push('', '出る大会を選んで、ポータルに登録してください。', '一覧：' + JAAF_URL, '役員ページ：' + origin + '/staff/');
+    return lines.join('\n');
+  }
   news.slice(0, 12).forEach((n) => {
     lines.push('', (n.kind === 'race' ? '🆕 ' : '📄 ') + md(n.race.date) + ' ' + n.race.title);
     n.docs.slice(0, 4).forEach((d) => lines.push('・' + d.label + (d.note ? '（' + d.note + '）' : '') + '\n' + encodeURI(decodeURI(d.url))));
@@ -55,15 +66,26 @@ export async function checkJaaf(env, origin, opt) {
   opt = opt || {};
   const st = await getMeta(env, 'jaafState', { at: 0 });
   if (opt.manual && Date.now() - st.at < 10 * 60000) return { skipped: true };
-  const r = await fetch(JAAF_URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; club-portal; once a day)' } });
+  const UA = { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; club-portal; once a day)' } };
+  const r = await fetch(JAAF_URL, UA);
   if (!r.ok) { st.at = Date.now(); st.err = 'HTTP ' + r.status; await setMeta(env, 'jaafState', st); return { error: st.err }; }
-  const now = parseJaaf(await r.text());
+  const lists = [parseJaaf(await r.text())];
+  // 4〜5月は、前の年度のページ（/competition-2026/ など）も見る（3月の大会のリザルトが、移ったあとに出ることがある）
+  const mo = Number(jst().slice(5, 7));
+  if (mo === 4 || mo === 5) {
+    const fy0 = fiscalYear() - 1, ra = await fetch(jaafArchiveUrl(fy0), UA).catch(() => null);
+    if (ra && ra.ok) lists.push(parseJaaf(await ra.text(), { fy: fy0 }));
+  }
+  const now = mergeJaaf(lists);
   if (!now.length) { st.at = Date.now(); st.err = '一覧を読めませんでした（ページの作りが変わったかもしれません）'; await setMeta(env, 'jaafState', st); return { error: st.err }; }
-  const prev = await getMeta(env, 'jaaf', null);
+  let prev = await getMeta(env, 'jaaf', null);
+  // この版にしてはじめての確認：年間の資料（前からある分）は既読にする
+  if (prev && !prev.some((x) => x.year)) prev = prev.concat(now.filter((x) => x.year));
   const today = jst().slice(0, 10), cut = new Date(Date.now() - 30 * 86400000 + 9 * 3600000).toISOString().slice(0, 10);
   // はじめての時は、今ある分を「既読」にする（全部が新着にならないよう）
   const news = prev ? diffJaaf(prev, now).filter((n) => !n.race.date || n.race.date >= cut) : [];
-  await setMeta(env, 'jaaf', now);
+  // ページから一時的に消えた最近の大会も覚えておく（前年度ページが読めなかった日の翌日に、また新着にならないよう）
+  await setMeta(env, 'jaaf', mergeJaaf([now, (prev || []).filter((r) => r.date && r.date >= cut)]));
   const log = await getMeta(env, 'jaafNews', []);
   const found = jst().slice(0, 16).replace('T', ' ');
   news.forEach((n) => log.unshift({ at: found, kind: n.kind, date: n.race.date, title: n.race.title, docs: n.docs }));

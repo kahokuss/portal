@@ -907,7 +907,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "64ac2ed061";
+var BUILD = "c72e41e375";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "31fe5f8f55";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -1447,7 +1447,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var kidDuty = ST.duties.filter(function (x) { return /^kid:/.test(x.fam) && x.date >= today; });
     if (kidDuty.length) add(3, '当番', '保護者がまだの家の当番 ' + kidDuty.length + '件', 'その家の保護者が登録すると、自動でその家の当番になります', { admin: 'roster' }, kidDuty.length);
     // 大会
-    up.filter(function (e) { return e.type !== '練習' && within(e, 60); }).forEach(function (e) {
+    // 大会は3か月前から（クラブ内の締切が2か月以内なら、それより前でも）出す
+    up.filter(function (e) { return e.type !== '練習' && (within(e, 90) || ((e.detail || {}).deadline && e.detail.deadline <= addDays(today, 60))); }).forEach(function (e) {
       var det = e.detail, n = diff(today, e.date);
       if (!det) return add(n <= 21 ? 1 : 2, '大会', md(e.date) + ' ' + e.title + '：案内がまだ', '対象・参加費・締切・種目・集合を入れると、エントリーが始まります（あと' + n + '日）', { editRace: e.key });
       var miss = [!det.deadline && '締切', !det.meetTime && '集合時刻', !(det.races || []).length && '種目', !(det.items || []).length && '持ち物'].filter(Boolean);
@@ -2279,7 +2280,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       ['fam', '🧹 大会当番', '当日：場所取り・受付・プログラム購入・2種目同時出場届・欠場届・リレーオーダー'],
       ['duty', '🧹 運営', '結果からベスト記録を更新'],
     ];
-    var races = ST.events.filter(function (e) { return !e.cancelled && isRace(e) && e.date >= ST.today && e.date <= addDays(ST.today, 60); }).slice(0, 6);
+    var races = ST.events.filter(function (e) { return !e.cancelled && isRace(e) && e.date >= ST.today && e.date <= addDays(ST.today, 90); }).slice(0, 6);
     var h = '<section class="card"><h2>🔗 係の連携<small>大会ごと、いまだれの番か</small></h2>';
     if (races.length) h += '<div class="list">' + races.map(function (e) {
       FLOWNOW = null; try { tasksHtml(e); } catch (x) { FLOWNOW = null; }
@@ -2287,7 +2288,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       return '<button type="button" class="opsit" data-lgo="' + esc(e.key) + '"><span class="pill ' + (mine ? 'p-race' : 'p-gray') + '">' + (f.total ? f.done + '/' + f.total : '—') + '</span><span class="main"><b>' + md(e.date) + ' ' + esc(e.title) + '</b><span class="sub">' +
         (f.label ? 'いま：' + (w ? '<span class="fwho w-' + w[0] + '">' + esc(w[1]) + '</span> ' : '') + esc(f.label) + (mine ? '（あなたの係の番）' : '') : 'すべて済') + '</span></span><span class="go">›</span></button>';
     }).join('') + '</div>';
-    else h += '<div class="sub">60日以内の大会はまだありません。</div>';
+    else h += '<div class="sub">3か月以内の大会はまだありません。</div>';
     h += '<details class="mt"><summary>大会ひとつの流れ（係の受け渡し）</summary><div class="lflow">' + LINK_FLOW.map(function (x, i) {
       var pass = i && LINK_FLOW[i - 1][1] !== x[1] ? '<div class="lpass">↓ ' + esc(LINK_FLOW[i - 1][1].replace(/^\S+ /, '')) + ' → ' + esc(x[1].replace(/^\S+ /, '')) + '</div>' : '';
       return pass + '<div class="lrow' + (x[0] === R.id ? ' mine' : '') + '"><span class="ln">' + (i + 1) + '</span><span class="fwho w-' + x[0] + '">' + esc(x[1]) + '</span><span>' + esc(x[2]) + '</span></div>';

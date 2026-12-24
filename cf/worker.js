@@ -135,6 +135,29 @@ async function special(env, origin, action, p, key) {
       return { key: k };
     });
   }
+  // 役員：子どもの名前を直す（当番・エントリーなどもいっしょに）＋ きょうだいを1つの家族にする
+  if (action === 'kidsFix') {
+    await officerOnly(env, origin, key);
+    return run(env, origin, (g) => {
+      const C = g.ctx, out = [];
+      (p.renames || []).forEach(([from, to]) => {
+        const row = C.readRows_(C.SHEETS.CHILDREN).find((r) => r['名前'] === from);
+        if (!row) return out.push('見つからない：' + from);
+        C.renameKid_(row, to); out.push(from + ' → ' + to);
+      });
+      const sh = C.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('子ども'), h = sh.data[0];
+      const col = (n) => h.indexOf(n), rowOf = (n) => sh.data.find((r, i) => i && r[col('名前')] === n);
+      (p.siblings || []).forEach((names) => {
+        names.forEach((n) => { if (!rowOf(n)) { const r = h.map(() => ''); r[col('名前')] = n; r[col('名簿')] = '○'; sh.data.push(r); } });
+        const linked = names.map((n) => String(rowOf(n)[col('保護者userId')] || '')).find(Boolean);
+        const uid = linked ? linked.split(',')[0] : 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+        if (!linked) C.portalKeyFor_(uid, names[0].split(' ')[0], false);
+        names.forEach((n) => { const r = rowOf(n), c = col('保護者userId'); if (String(r[c] || '').split(',').indexOf(uid) < 0) r[c] = [r[c], uid].filter(Boolean).join(','); });
+        out.push('きょうだい：' + names.join('・'));
+      });
+      return out;
+    });
+  }
   if (action === 'staffKey') {
     return run(env, origin, (g) => {
       const k = keyOf(g, STAFF_ID) || g.ctx.portalKeyFor_(STAFF_ID, '役員', false);

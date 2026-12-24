@@ -128,7 +128,7 @@ async function special(env, origin, action, p, key) {
       }
       // はじめて：この子の家族をつくって、子どもに結びつける（名前を打たなくていい）
       const kid = x.id.slice(4), userId = 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-      const k = g.ctx.portalKeyFor_(userId, kid.split(' ')[0] + 'さん', false);
+      const k = g.ctx.portalKeyFor_(userId, kid.split(' ')[0], false);
       const sh = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('子ども'), h = sh.data[0];
       const row = sh.data.find((r, i) => i && r[h.indexOf('名前')] === kid);
       const c = h.indexOf('保護者userId'); row[c] = [row[c], userId].filter(Boolean).join(',');

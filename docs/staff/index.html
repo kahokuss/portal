@@ -915,7 +915,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "3527cb6919";
+var BUILD = "8fa1da755d";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "d0fc66750e";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -1278,7 +1278,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   };
   function injectGuide() {
     var key = S.tab, text = GUIDES[key];
-    if (key === 'admin' && typeof NO_LINE !== 'undefined' && NO_LINE) return; // Cloudflare 版の役員ページは説明なし（やることを上に）
+    if ((typeof NO_LINE !== 'undefined' && NO_LINE)) return; // Cloudflare 版の役員ページは説明なし（やることを上に）
     if (!text || (key === 'events' && S.event) || (key === 'admin' && S.admin !== 'menu' && S.admin)) return;
     try { if (localStorage.getItem('guide:' + key) === '1') return; } catch (x) { return; }
     view.insertAdjacentHTML('afterbegin', '<div class="guide"><span>' + esc(text) + '</span><button type="button" class="icon-btn" id="guideOff" aria-label="閉じる">×</button></div>');
@@ -1583,7 +1583,9 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function home() {
     var h = serverBanner() + toastHtml();
     // 保護者ポータル（軽い版）のホームは短く：次の練習・次の大会・わが家の当番・お知らせ・やること（Botの案内・ヒヤリハットの一覧は出さない）
-    h += startCard() + (LITE ? staffLinkCard() : opsCard() + todoCard() + botCard());
+    // Cloudflare 版：いちばん上に「やること」。準備の案内・役員ページの入口は出さない
+    if ((typeof NO_LINE !== 'undefined' && NO_LINE)) h += todoCard();
+    else h += startCard() + (LITE ? staffLinkCard() : opsCard() + todoCard() + botCard());
     var info = '';
     if (ST.notices.length) {
       var shown = homeNotices();
@@ -1593,7 +1595,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     info += swapCard() + myFeesCard();
 
     var md0 = myDuties()[0], mdE = md0 && evByKey(md0.key);
-    if (mdE && diff(ST.today, mdE.date) <= (LITE ? 30 : 14) && (LITE || diff(ST.today, mdE.date) > 7)) {
+    if (!(typeof NO_LINE !== 'undefined' && NO_LINE) && mdE && diff(ST.today, mdE.date) <= (LITE ? 30 : 14) && (LITE || diff(ST.today, mdE.date) > 7)) {
       info += '<section class="card banner"><h2>わが家の当番<small>' + (mdE.date === ST.today ? '今日' : 'あと' + diff(ST.today, mdE.date) + '日') + '</small></h2><button class="ev" type="button" data-ev="' + mdE.key + '"><span class="main"><span class="big">' + md(mdE.date) + ' ' + esc(md0.type) + '当番</span><br><span class="sub">' + esc(mdE.title) + (mdE.place ? '・' + esc(mdE.place) : '') + '</span></span>›</button><div class="row">' + swapBtn(mdE.key) + '</div></section>';
     }
     upcoming(function (e) { return isRace(e) && e.date <= addDays(ST.today, 1); }).forEach(function (e) { h += jinchiCard(e, true); });
@@ -1654,7 +1656,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (ne) h += '<section class="card"><h2>次の大会・記録会</h2>' + raceHero(ne) + raceTodoHtml(ne, true) +
       '<div class="between"><span class="lbl">' + (ST.me.children.length ? '参加の回答' : 'みんなの参加') + '</span><button class="btn small ghost" data-entry="' + ne.key + '" type="button">エントリー一覧 ›</button></div>' + rsvpRows(ne) + tallyHtml(ne);
     else h += '<section class="card"><h2>次の大会・記録会</h2><div class="sub">予定されている大会はありません</div>';
-    h += '</section>' + info + (LITE ? todoCard() : '');
+    h += '</section>' + info + (LITE && !(typeof NO_LINE !== 'undefined' && NO_LINE) ? todoCard() : '');
     view.innerHTML = h;
     bindCommon();
     bindNotices();
@@ -1819,7 +1821,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         ' ' + (e.start && e.start !== '終日' ? e.start.replace(/^0/, '') + '〜 ' : '') + esc(e.place || '') + '</div></div>›</button>';
     });
     if (open) h += '</div></section>'; else h += '<div class="card empty">この四半期の' + (S.onlyRace ? '大会' : '予定') + 'はありません</div>';
-    h += '<div class="hint">予定はクラブのGoogleカレンダーから取り込んでいます。「‹ 前」「次 ›」で3か月ずつ移ります。</div>';
+    h += '<div class="hint">' + ((typeof NO_LINE !== 'undefined' && NO_LINE) ? '' : '予定はクラブのGoogleカレンダーから取り込んでいます。') + '「‹ 前」「次 ›」で3か月ずつ移ります。</div>';
     view.innerHTML = h;
     bindCommon();
     bindViewTabs();
@@ -2130,6 +2132,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         (S.pc ? '<div class="big" style="font-size:2rem;letter-spacing:.3em;text-align:center">' + esc(S.pc.code) + '</div><div class="hint" style="text-align:center">' + S.pc.minutes + '分間・1回だけ使えます。人に見せないでください。</div>' : '<button class="btn small ghost" type="button" id="pcCodeBtn" style="justify-self:start">番号を出す</button>') + '</section>' +
       '<section class="card"><h2>ログイン</h2><div class="sub">' + esc(ST.me.name) + 'さんのLINEでログインしています。このページは' + esc(ST.club) + 'のLINEグループのメンバーだけが見られます。家族のスマホで使うときは、ログアウトしてからそれぞれのLINEでログインしてください。</div><button class="btn small ghost" id="logout" type="button" style="justify-self:start">ログアウト</button></section>';
     view.innerHTML = h;
+    if ((typeof NO_LINE !== 'undefined' && NO_LINE)) view.querySelectorAll('#view > section').forEach(function (sec) { var t = (sec.querySelector('h2') || {}).textContent || ''; if (/^(家族|役員|管理者|PCでも使う|ログイン)/.test(t)) sec.remove(); });
     view.querySelectorAll('[data-kn]').forEach(function (el) { el.addEventListener('input', function () { rows[+this.dataset.kn].name = this.value; }); });
     on('[data-kgc]', function () { var p = this.dataset.kgc.split('|'); rows[+p[0]].grade = +p[1]; render(); });
     on('[data-ksc]', function () { var p = this.dataset.ksc.split('|'); rows[+p[0]].sex = rows[+p[0]].sex === p[1] ? '' : p[1]; render(); });
@@ -4853,6 +4856,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function round1(n) { return Math.round(n * 10) / 10; }
   /** 自主トレ：ほかのトレーニングアプリとの連携（いまは開発中。「使いたい」の数が多いものから作る） */
   function appsCard() {
+    if ((typeof NO_LINE !== 'undefined' && NO_LINE)) return ''; // Cloudflare 版：アプリ連携はなし
     var R = ST.appRequests;
     if (!R.list.length) return ST.me.owner ? stravaCard() : '';
     var h = '<section class="card" id="apps"><h2>アプリ連携<small>開発中</small></h2><div class="sub">いつも使っているトレーニングアプリの記録を、自主トレに自動で取り込めるようにする予定です。<b>使いたいアプリの「使いたい」を押してください。</b>要望が集まったものから作ります。</div><div class="list">' +
@@ -7716,7 +7720,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     nav.className = 'nav' + (navStaff ? ' admin' : '');
     var badges = { home: ST.me.children.length ? todoItems().length : 0, events: 0, admin: 0 };
     if (ST.me.admin) badges.admin = ST.absences.filter(function (a) { return a.date >= ST.today && !a.ack; }).length + ST.comments.filter(function (c) { return c.kind === 'ヒヤリハット' && !c.measure; }).length + ST.parents.filter(function (p) { return p.request; }).length;
-    nav.innerHTML = NAV.filter(function (n) { return n[0] !== 'admin' || navStaff; }).map(function (n) {
+    nav.innerHTML = NAV.filter(function (n) { return (n[0] !== 'admin' || navStaff) && !(n[0] === 'album' && (typeof NO_LINE !== 'undefined' && NO_LINE)); }).map(function (n) {
       var b = badges[n[0]] ? '<span class="badge" aria-label="' + badges[n[0]] + '件">' + badges[n[0]] + '</span>' : '';
       return '<button type="button" data-nav="' + n[0] + '"' + (S.tab === n[0] ? ' aria-current="page"' : '') + '>' + b + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n[0]] + '</svg>' + n[1] + '</button>';
     }).join('');

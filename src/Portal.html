@@ -2879,7 +2879,11 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     }
     h += '<div class="hint">保護者がポータルの「わが家」で同じ名前（空白はあってもなくてもOK）を登録すると、その子に結びつきます。「わが家」の登録画面にも、名簿の名前がボタンで出ます。</div></section>';
     h += '<section class="card"><h2>名簿<small>' + kids.length + '人・保護者まだ ' + free + '人</small></h2>' + (kids.length ? '<div class="list">' + kids.map(function (k) {
-      return '<div class="between"><span><b>' + esc(k.name) + '</b> <span class="sub">' + (k.grade ? k.grade + '年' : '学年？') + (k.sex ? '・' + k.sex : '') + '</span>' + (k.free ? ' <span class="pill p-warn">保護者まだ</span>' : '') + '</span>' + (k.free ? '<button class="btn small ghost" data-rosdel="' + esc(k.name) + '" type="button">外す</button>' : '') + '</div>';
+      // その子の記録（種目ごとのベスト・公式）
+      var best = {}; (ST.results || []).forEach(function (r) { if (r.kind === '練習' || normName(r.child) !== normName(k.name) || !r.record) return; var c = canon(r.race); if (!best[c] || isBetter(r.race, r.record, best[c].record)) best[c] = r; });
+      var bl = Object.keys(best).map(function (c) { return esc(best[c].race) + ' <b>' + esc(best[c].record) + '</b>'; });
+      return '<div class="between"><span><b>' + esc(k.name) + '</b> <span class="sub">' + (k.grade ? k.grade + '年' : '学年？') + (k.sex ? '・' + k.sex : '') + '</span>' + (k.free ? ' <span class="pill p-warn">保護者まだ</span>' : '') +
+        '<span class="sub" style="display:block">🏅 ' + (bl.length ? bl.join('・') : '記録なし') + '</span></span>' + (k.free ? '<button class="btn small ghost" data-rosdel="' + esc(k.name) + '" type="button">外す</button>' : '') + '</div>';
     }).join('') + '</div>' : '<div class="sub">まだだれもいません。</div>') + '<div class="hint">保護者が登録した子の学年・男女は、上に同じ名前で書いて入れると直せます。</div></section>';
     view.innerHTML = h;
     bindBack();

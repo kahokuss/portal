@@ -901,7 +901,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "29598a5617";
+var BUILD = "dc420ad887";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "31fe5f8f55";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -909,6 +909,7 @@ var LITE = false;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
 var CODE_URL = 'https://github.com/kahokuss/portal/raw/main/dist/Code.gs';
 var STAFF_SITE = !LITE && /\/staff\/?$/.test(location.pathname);
+if (typeof NO_LINE !== 'undefined' && NO_LINE) { var tl = document.getElementById('toLine'); if (tl) tl.remove(); }
 if (STAFF_SITE) { document.body.classList.add('staffsite'); var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', '#3d2a78'); }
 document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員ページ' : ' ポータル');
 (function () {
@@ -1230,6 +1231,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       { done: bot || !ST.choices.botId, t: 'LINEのBotを友だち追加する', sub: '休みの連絡・参加の回答・予定の確認が、LINEで押すだけでできます', btn: 'Botを開く', link: botLink('メニュー') },
       { done: ST.me.family.length > 1, opt: true, t: '家族を招待する（父母・祖父母など）', sub: '同じ家族として、当番・エントリーが共通になります', btn: '招待する', go: { tab: 'family' } },
     ];
+    if (typeof NO_LINE !== 'undefined' && NO_LINE) steps = steps.filter(function (x) { return !/LINE/.test(x.t); }); // Cloudflare 版：LINE はない
     if (race) steps.push({ done: false, t: race.title + 'のエントリーに答える', sub: '締切 ' + md(race.detail.deadline), btn: '答える', go: { ev: race.key, etab: 'エントリー' } });
     return steps;
   }
@@ -1355,6 +1357,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     return '<div class="hint">版：サーバー ' + esc(ST.server || '（とても古い）') + '／ 新しい版 ' + esc(EXPECT_SERVER) + (serverOld() ? '' : ' ✅') + '</div>';
   }
   function updateCard() {
+    if (typeof NO_LINE !== 'undefined' && NO_LINE) return ''; // Cloudflare 版は Apps Script を使わない
     var ok = !serverOld();
     return '<section class="card"><h2>サーバー（Apps Script）の更新<small>' + (ok ? '✅ 最新です' : '⚠ 古い版です') + '</small></h2>' + updateButtons() +
       '<ol class="sub" style="margin:0;padding-left:1.4em;line-height:1.8">' +
@@ -7721,7 +7724,40 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     call('bootstrap', null, pendingJoin);
     if (ST) document.getElementById('busy').textContent = '最新にしています…';
   }
+  /** Cloudflare 版（LINE なし）：リンクを知っている人が「わが家」をえらぶ。役員の家だけ合言葉 */
+  function showPicker(msg) {
+    view.innerHTML = '<div class="empty">読み込んでいます…</div>';
+    rpc('families', {}, function (r) {
+      var list = r.list || [];
+      var h = '<section class="card"><div class="big">ようこそ</div><div class="sub">' + esc(CLUB) + 'のポータルです。はじめに「わが家」をえらんでください（このスマホが覚えます）。</div>' +
+        (msg ? '<div class="toast err">' + esc(msg) + '</div>' : '') + '</section>';
+      if (list.length) h += '<section class="card"><h2>わが家をえらぶ<small>' + list.length + '家族</small></h2><div class="list">' + list.map(function (f) {
+        return '<button type="button" class="opsit" data-pickfam="' + esc(f.id) + '" data-off="' + (f.officer ? '1' : '') + '"><span class="pill ' + (f.officer ? 'p-prac' : 'p-gray') + '">' + (f.officer ? '🔒 役員' : '家族') + '</span><span class="main"><b>' + esc(f.kids.length ? f.kids.join('・') : f.name) + '</b><span class="sub">' + esc(f.name) + '</span></span><span class="go">›</span></button>';
+      }).join('') + '</div><div class="hint">役員の家は、役員の合言葉を入れます。</div></section>';
+      h += '<section class="card"><h2>' + (list.length ? 'はじめての家族' : 'はじめに：役員の家族を登録') + '</h2><form class="f" id="regForm"><label>保護者の名前（表示名）<input id="regName" maxlength="30" placeholder="例：西田"></label>' +
+        (list.length ? '' : '<label>役員の合言葉<input id="regPin" type="password" autocomplete="off"></label>') +
+        '<button class="btn" type="submit">登録してはじめる</button><div class="hint">登録したら、「わが家」でお子さんの名前・学年を入れてください。</div></form></section>';
+      view.innerHTML = h;
+      view.querySelectorAll('[data-pickfam]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var pin = '';
+          if (b.dataset.off) { pin = prompt('役員の合言葉を入れてください'); if (pin === null) return; }
+          rpc('pick', { id: b.dataset.pickfam, pin: pin }, function (x) { KEY = x.key; saveKey(KEY); start(); }, function (err) { showPicker(err.message); });
+        });
+      });
+      document.getElementById('regForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var pinEl = document.getElementById('regPin');
+        rpc('register', { name: document.getElementById('regName').value, pin: pinEl ? pinEl.value : '' }, function (x) { KEY = x.key; saveKey(KEY); start(); }, function (err) { showPicker(err.message); });
+      });
+    }, function (err) { view.innerHTML = '<section class="card"><div class="toast err">' + esc(err.message) + '</div></section>'; });
+  }
   function showLogin(msg) {
+    if (typeof NO_LINE !== 'undefined' && NO_LINE) {
+      document.getElementById('nav').hidden = true; document.getElementById('view').classList.remove('navpad');
+      document.getElementById('reload').hidden = true; document.getElementById('me').textContent = '';
+      return showPicker(msg);
+    }
     document.getElementById('nav').hidden = true; document.getElementById('view').classList.remove('navpad');
     document.getElementById('reload').hidden = true;
     document.getElementById('me').textContent = '';

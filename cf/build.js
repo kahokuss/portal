@@ -10,7 +10,7 @@ const gsNames = fs.readdirSync(src).filter((f) => f.endsWith('.gs')).sort();
 const code = gsNames.map((f) => fs.readFileSync(path.join(src, f), 'utf8')).join('\n;\n');
 const GLOBALS = ['console', 'Date', 'PropertiesService', 'SpreadsheetApp', 'LockService', 'CacheService', 'Utilities', 'CalendarApp', 'UrlFetchApp', 'ContentService', 'ScriptApp', 'Session', 'HtmlService', 'DriveApp'];
 const program = 'function GAS_PROGRAM(ctx) {\n  const { ' + GLOBALS.join(', ') + ' } = ctx;\n' + code +
-  '\n;\n  return { doGet: doGet, doPost: doPost, api: api, initSheets: function () { Object.keys(SHEETS).forEach(function (k) { sheet_(SHEETS[k]); }); } };\n}\n';
+  '\n;\n  return { doGet: doGet, doPost: doPost, api: api, portalKeyFor_: portalKeyFor_, initSheets: function () { Object.keys(SHEETS).forEach(function (k) { sheet_(SHEETS[k]); }); } };\n}\n';
 
 let mock = fs.readFileSync(path.join(root, 'tests/gas-mock.js'), 'utf8');
 const swap = (a, b) => { if (mock.indexOf(a) < 0) throw new Error('gas-mock.js が変わりました: ' + a); mock = mock.replace(a, b); };
@@ -28,4 +28,13 @@ const out = "// このファイルは cf/build.js が作ります。直接直さ
   program + mock + '\nexport { createGas };\n';
 fs.mkdirSync(path.join(__dirname, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'dist/gas.js'), out);
+// 画面：GitHub Pages 用に作ったもの（docs/）の、サーバーの住所だけ Cloudflare に。LINE ログインのかわりに「わが家をえらぶ」
+function page(file) {
+  let h = fs.readFileSync(path.join(root, 'docs', file), 'utf8');
+  h = h.replace(/var EXPECT_SERVER = "[^"]*";/, 'var EXPECT_SERVER = "";').replace(/var API_URL = "[^"]*";/, 'var API_URL = "/api"; var NO_LINE = true;').replace(/var HOME_URL = "[^"]*";/, 'var HOME_URL = "__ORIGIN__/";');
+  if (h.indexOf('var NO_LINE = true') < 0) throw new Error('API_URL が見つかりません: ' + file);
+  return h.replace('<head>', '<head>\n<meta name="robots" content="noindex">');
+}
+fs.writeFileSync(path.join(__dirname, 'dist/pages.js'), 'export const PAGES = ' + JSON.stringify({ lite: page('index.html'), staff: page('staff/index.html') }) + ';\n');
+fs.copyFileSync(path.join(__dirname, 'worker.js'), path.join(__dirname, 'dist/worker.js'));
 console.log('cf/dist/gas.js を作りました（' + Math.round(out.length / 1024) + 'KB）');

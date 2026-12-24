@@ -859,13 +859,13 @@ async function openPortal(browser, gas, userId, name) {
       // 役員ページは係の仕事だけ：下のメニューは係（全体・当番・記録・大会・会計）
       assert.ok(!(await g2.$('[data-nav="album"]')) && (await g2.$('[data-snav="money"]')), '下のメニューは係');
       await g2.click('[data-snav="money"]');
-      assert.ok((await g2.textContent('.staffhead')).includes('会計係'), '会計係のページ');
+      assert.ok((await g2.textContent('.staffhead')).includes('💴 会計'), '会計のページ');
       await g2.click('[data-snav="race"]');
       await g2.click('[data-stool="_nextrace"]');
       await g2.waitForSelector('#back');
       assert.ok((await g2.textContent('#back')).includes('係のページ'), '大会のページから係のページへもどる');
       await g2.click('#back');
-      assert.ok((await g2.textContent('.staffhead')).includes('大会係'), 'もどると大会係');
+      assert.ok((await g2.textContent('.staffhead')).includes('大会出場申込等担当'), 'もどると大会申込');
       assert.deepStrictEqual(errs2, []);
       await g2.close();
       // 役員でない当番の家族：役員ページでは、当番の大会だけ（手続き・種目）
@@ -1411,7 +1411,7 @@ async function openPortal(browser, gas, userId, name) {
       const sh = await q.textContent('#view');
       assert.ok(sh.includes('役員ページ') && sh.includes('当番') && sh.includes('会計') && sh.includes('今やること'), '係ごとの役員ページ');
       await q.click('[data-stab="race"]');
-      assert.ok((await q.textContent('#view')).includes('大会係の道具'), '大会係');
+      assert.ok((await q.textContent('#view')).includes('大会出場申込等担当）の道具'), '大会申込');
       if (SHOTS) await q.screenshot({ path: path.join(shotDir, 'admin-staff-home.png') });
       await q.click('#adminAll');
       assert.ok((await q.textContent('#view')).includes('ふだん使う'), 'すべての機能（目的ごとのまとまり）');
@@ -1896,7 +1896,7 @@ async function openPortal(browser, gas, userId, name) {
       await q.click('[data-nav="admin"]');
       await q.waitForSelector('.staffhead');
       assert.ok((await q.textContent('.staffhead')).includes('記録係・当番係'), '仮の役員の係');
-      assert.ok(await q.$('.stabs [data-stab="rec"].mine') && await q.$('.stabs [data-stab="duty"].mine'), '自分の係に枠');
+      assert.ok(await q.$('.stabs [data-stab="duty"].mine'), '自分の係に枠（記録・当番は運営）');
       if (SHOTS) await q.screenshot({ path: path.join(shotDir, 'testfam-staff-c.png') });
       if (SHOTS) await q.screenshot({ path: path.join(shotDir, 'admin-testfam-as.png') });
       await q.click('#tbBack');

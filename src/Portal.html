@@ -767,6 +767,11 @@ body.staffsite .sitesw { background: #f6f3fc; }
 .fwho { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
 .fwho.w-money { background: #fff4e0; border-color: #e9b45c; color: #8a5300; }
 .fwho.w-race { background: #e7f0fb; border-color: #8fb2de; color: #2f5f9a; }
+.fwho.w-all { background: #f3e9f7; border-color: #c59bd6; color: #6b3a80; }
+.fwho.w-fam { background: #fff; }
+.mt { margin-top: 10px; }
+.lflow { display: grid; gap: 0; } .lflow .lrow { display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: start; padding: 6px 0; } .lflow .lrow.mine { background: #fffbe6; border-radius: 8px; }
+.lflow .ln { font-size: 12px; color: var(--muted); text-align: right; padding-top: 3px; } .lflow .lpass { font-size: 11.5px; color: var(--muted); padding: 0 0 0 30px; }
 .fwho.w-duty { background: #eaf6ee; border-color: #8cc5a0; color: #2b6e43; }
 .stools .stg { grid-column: 1 / -1; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 6px; }
 .stools .stg.main { color: var(--staff); }
@@ -1364,7 +1369,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       '<li>ポータルの「更新」を押して、ここが「✅ 最新です」になればOK</li></ol>' + versionLine() + '</section>';
   }
 
-  var ROLE_CHOICES = ['会長', '副会長', '会計', '書記', '監査', '記録係', '用具係', '連絡係', '写真係', '大会係', '当番係'];
+  var ROLE_CHOICES = ['会長', '副会長（運営）', '副会長（大会申込）', '会計', '監督', 'コーチ'];
   /** 役員・係の一覧（だれでも見られる。連絡先をさがすとき用） */
   function rolesCard() {
     var list = ST.families.filter(function (f) { return f.role || f.admin; });
@@ -1413,6 +1418,16 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     // 来年への引き継ぎがある大会（4か月以内）。先着順・早めの申込は急ぎ
     up.filter(function (e) { return isRace(e) && within(e, 120) && raceNote(e); }).forEach(function (e) { var n = raceNote(e); add(/先着|早め|すぐ|開始/.test(n.memo) ? 1 : 2, '大会', '引き継ぎ：' + e.title, n.memo.replace(/\s+/g, ' ').slice(0, 50), { ev: e.key }); });
     if (serverOld()) add(1, 'しくみ', 'サーバー（Apps Script）が古い版です', '新しい機能が保存されないことがあります。「管理」の下で更新の手順を見られます', { admin: 'menu' });
+    // 会長の決まった仕事（役割表）：毎月・毎年
+    var dd = Number(today.slice(8, 10)), mm = Number(today.slice(5, 7));
+    if (dd <= 5) add(dd >= 3 ? 1 : 2, '会長', '日誌をコミセンへ提出（' + mm + '/5まで）', '毎月5日までに、先月分の日誌をコミュニティセンターへ', { admin: 'menu' });
+    if (mm === 3) {
+      add(2, '会長', '日本陸連の団体・選手登録（5・6年生）', 'JAAF START で登録。基本情報（代表者）を今の会長に変える', { admin: 'menu' });
+      add(2, '会長', 'NANS21V の選手登録（全部員）', '新年度の全部員を登録', { admin: 'roster' });
+      add(2, '会長', 'アスリートビブスの登録・管理', '鳥取陸連の担当の先生へメール', { admin: 'menu' });
+    }
+    if (mm === 4) add(2, '会長', '総会資料・入部届の管理', '総会資料をまとめ、入部届を名簿に入れる（会計の予算・決算と合わせる）', { admin: 'roster' });
+    if (mm === 3 || mm === 4) add(2, 'お金', '総会資料：予算・決算をつくる', '部費予算と執行の状況から', { admin: 'budget' });
     // メンバー
     if (!ST.kids.length) add(1, 'メンバー', '名簿に子どもがいません', 'まず名簿に全員の名前を入れると、当番表・記録・エントリーが使えます', { admin: 'roster' });
     var free = ST.kids.filter(function (k) { return k.free; });
@@ -2214,12 +2229,12 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     document.getElementById('tbBack').onclick = function () { KEY = S.asTest.adminKey; S.asTest = null; S.tab = 'admin'; S.admin = 'testfam'; S.event = null; S.toast = ''; call('bootstrap'); };
   }
   // ---- 役員ページ：係ごとに「今やること」と道具だけ ----
+  // 保護者会役員の業務（役割表）に合わせた4つの係。who は「係」欄の文字で判定（副会長は担当で分ける）
   var ROLES = [
-    { id: 'all', t: '全体', icon: '🏛', who: /会長/, areas: ['了承', 'メンバー', '安全', 'しくみ'], tools: [['notice', '📣 お知らせを書く', '主な仕事'], ['members', '👥 メンバー・役員と係', '主な仕事'], ['roster', '📝 名簿（子ども）', '主な仕事'], ['nearmiss', '⚠ ヒヤリハット', '見る・対応する'], ['polls', '🗳 アンケート', '見る・対応する'], ['testfam', '🧪 テスト家族（親A〜E）', '試す']] },
-    { id: 'duty', t: '当番', icon: '🧹', who: /当番/, areas: ['当番', '連絡', '予定'], tools: [['practice', '① 📅 練習の予定をつくる', '当番係の仕事（当番を決める）'], ['dutycal', '② 🗓 当番カレンダー（輪番・自動）', '当番係の仕事（当番を決める）'], ['duty', '🔢 当番の順番（並べかえ）・当番表の貼り付け', '当番係の仕事（当番を決める）'], ['absences', '🙋 休みの連絡を確認', 'その日の当番（練習・大会当番の家）がやること'], ['testfam', '🧪 テスト家族', '試す']] },
-    { id: 'rec', t: '記録', icon: '⏱', who: /記録/, areas: ['記録'], tools: [['respick', '🏅 大会の結果を入れる（大会を選ぶ）', '主な仕事（入れる）'], ['tmpick', '⏱ 練習のタイムを記録する', '主な仕事（入れる）'], ['records', '📈 記録・自己ベスト表', '見る・書き出す'], ['export', '📤 ベスト記録を書き出す（Excel・CSV・PDF）', '見る・書き出す'], ['dash', '📊 記録ダッシュボード', '見る・書き出す']] },
-    { id: 'race', t: '大会', icon: '🏁', who: /大会/, areas: ['大会'], tools: [['race', '➕ 大会・記録会をつくる', '主な仕事'], ['_nextrace', '🏃 次の大会のページ（エントリー・時刻表・手続き）', '主な仕事'], ['ttb', '⏱ タイムテーブルをつくる', '主な仕事'], ['notes', '📌 来年への引き継ぎ', '見る・メモ'], ['testfam', '🧪 テスト家族（大会係を試す）', '試す']] },
-    { id: 'money', t: '会計', icon: '💴', who: /会計/, areas: ['お金'], tools: [['racefees', '🏁 大会の参加費の集金（大会ごと）', '主な仕事'], ['fees', '💴 年会費・保険などの集金（大会以外）', '主な仕事'], ['ledger', '🧾 お金の出入りを記録（領収書）', '主な仕事'], ['budget', '📊 予算と残高・収支報告（年度）', '見る・まとめる']] },
+    { id: 'all', t: '会長', name: '会長', icon: '🏛', who: /(^|[^副])会長/, areas: ['会長', '了承', 'メンバー', '安全', 'しくみ'], tools: [['notice', '📣 お知らせ・集合時間の周知', '主な仕事'], ['members', '👥 メンバー・役員と係', '主な仕事'], ['roster', '📝 名簿（入部届・子ども）', '主な仕事'], ['nearmiss', '⚠ ヒヤリハット', '見る・対応する'], ['polls', '🗳 アンケート', '見る・対応する'], ['testfam', '🧪 テスト家族（親A〜E）', '試す']] },
+    { id: 'duty', t: '運営', name: '副会長（運営担当）', icon: '🧹', who: /運営|当番|記録|用具/, areas: ['当番', '連絡', '予定', '記録'], tools: [['practice', '① 📅 練習の予定をつくる', '当番表をつくる（練習・大会当番）'], ['dutycal', '② 🗓 当番カレンダー（輪番・自動）', '当番表をつくる（練習・大会当番）'], ['duty', '🔢 当番の順番（並べかえ）・当番表の貼り付け', '当番表をつくる（練習・大会当番）'], ['absences', '🙋 休みの連絡を確認', '当番表をつくる（練習・大会当番）'], ['records', '📈 記録・自己ベスト表', 'ベスト記録の管理'], ['respick', '🏅 大会の結果を入れる（大会を選ぶ）', 'ベスト記録の管理'], ['tmpick', '⏱ 練習のタイムを記録する', 'ベスト記録の管理'], ['export', '📤 ベスト記録を書き出す（Excel・CSV・PDF）', 'ベスト記録の管理'], ['dash', '📊 記録ダッシュボード', 'ベスト記録の管理'], ['testfam', '🧪 テスト家族', '試す']] },
+    { id: 'race', t: '大会申込', name: '副会長（大会出場申込等担当）', icon: '🏁', who: /大会|申込/, areas: ['大会'], tools: [['race', '➕ 大会を登録（部内の出欠とりまとめ表）', '主な仕事'], ['_nextrace', '🏃 次の大会のページ（出欠・種目・申込・手続き）', '主な仕事'], ['ttb', '⏱ タイムテーブル（主催者からのプログラム）', '主な仕事'], ['notes', '📌 来年への引き継ぎ', '見る・メモ'], ['testfam', '🧪 テスト家族（大会申込を試す）', '試す']] },
+    { id: 'money', t: '会計', name: '会計', icon: '💴', who: /会計/, areas: ['お金'], tools: [['racefees', '🏁 大会参加費の集金（大会ごと）', '主な仕事'], ['fees', '💴 部費・スポーツ保険などの集金', '主な仕事'], ['ledger', '🧾 各種支払い・お金の出入り（領収書）', '主な仕事'], ['budget', '📊 部費予算・執行管理・総会資料（予算・決算）', '主な仕事']] },
   ];
   /** 当番を決める流れ：① カレンダーに練習・大会の予定をつくる → ② 当番を入れる（予定がない日には当番を入れられない） */
   function dutyFlowInfo() {
@@ -2241,13 +2256,46 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function bindDutyFlow() { on('[data-flowgo]', function () { S.admin = this.dataset.flowgo; if (S.admin === 'race') { S.draft = null; S.filled = {}; } S.toast = ''; render(); window.scrollTo(0, 0); }); }
   function myRoleText() { var f = ST.families.filter(function (x) { return x.id === ST.me.fam; })[0]; return (f && f.role) || ''; }
   function roleOwner(r) { return ST.families.filter(function (f) { return f.role && r.who.test(f.role) && !(r.id === 'all' && /副会長/.test(f.role) && !/(^|[^副])会長/.test(f.role)); }).map(function (f) { return f.label.replace(/（.*$/, ''); }); }
+  var FLOWNOW = null;
+  /** 横の連携：いまの大会がどの係の番か ＋ 係の受け渡しの流れ */
+  function linkCard(R) {
+    // 大会ひとつの、係の受け渡し（役割表より）
+    var LINK_FLOW = [
+      ['all', '🔔 全役員', '陸協HPを確認（新しい大会・要項）'],
+      ['race', '🏁 大会申込', '大会を登録して、部内の出欠とりまとめ表をつくる（締切＝申込期限の10日前）'],
+      ['fam', '👪 保護者', '参加・種目を回答'],
+      ['race', '🏁 大会申込', 'とりまとめて、会長へ「監督への種目確認」を依頼'],
+      ['all', '🏛 会長', '監督・コーチに確認して了承（3日）→ 大会申込へ返す'],
+      ['race', '🏁 大会申込', '主催へ申込（申込期限の1週間前）'],
+      ['money', '💴 会計', '参加費の集金・支払い（申込と同時振込なら、先に振込）'],
+      ['all', '🏛 会長', '集合時間と場所を確認して、部内に周知'],
+      ['duty', '🧹 運営', '大会当番（保護者2名）を当番表で決める'],
+      ['race', '🏁 大会申込', '主催者からの連絡（プログラム・変更）を役員に周知'],
+      ['fam', '🧹 大会当番', '当日：場所取り・受付・プログラム購入・2種目同時出場届・欠場届・リレーオーダー'],
+      ['duty', '🧹 運営', '結果からベスト記録を更新'],
+    ];
+    var races = ST.events.filter(function (e) { return !e.cancelled && isRace(e) && e.date >= ST.today && e.date <= addDays(ST.today, 60); }).slice(0, 6);
+    var h = '<section class="card"><h2>🔗 係の連携<small>大会ごと、いまだれの番か</small></h2>';
+    if (races.length) h += '<div class="list">' + races.map(function (e) {
+      FLOWNOW = null; try { tasksHtml(e); } catch (x) { FLOWNOW = null; }
+      var f = FLOWNOW || {}, w = f.who, mine = w && w[0] === R.id;
+      return '<button type="button" class="opsit" data-lgo="' + esc(e.key) + '"><span class="pill ' + (mine ? 'p-race' : 'p-gray') + '">' + (f.total ? f.done + '/' + f.total : '—') + '</span><span class="main"><b>' + md(e.date) + ' ' + esc(e.title) + '</b><span class="sub">' +
+        (f.label ? 'いま：' + (w ? '<span class="fwho w-' + w[0] + '">' + esc(w[1]) + '</span> ' : '') + esc(f.label) + (mine ? '（あなたの係の番）' : '') : 'すべて済') + '</span></span><span class="go">›</span></button>';
+    }).join('') + '</div>';
+    else h += '<div class="sub">60日以内の大会はまだありません。</div>';
+    h += '<details class="mt"><summary>大会ひとつの流れ（係の受け渡し）</summary><div class="lflow">' + LINK_FLOW.map(function (x, i) {
+      var pass = i && LINK_FLOW[i - 1][1] !== x[1] ? '<div class="lpass">↓ ' + esc(LINK_FLOW[i - 1][1].replace(/^\S+ /, '')) + ' → ' + esc(x[1].replace(/^\S+ /, '')) + '</div>' : '';
+      return pass + '<div class="lrow' + (x[0] === R.id ? ' mine' : '') + '"><span class="ln">' + (i + 1) + '</span><span class="fwho w-' + x[0] + '">' + esc(x[1]) + '</span><span>' + esc(x[2]) + '</span></div>';
+    }).join('') + '</div></details></section>';
+    return h;
+  }
   function staffHome() {
     var mine = myRoleText(), my = ROLES.filter(function (r) { return mine && r.who.test(mine) && !(r.id === 'all' && !/(^|[^副])会長/.test(mine)); });
     var tab = S.staffTab || (my[0] || ROLES[0]).id, R = ROLES.filter(function (r) { return r.id === tab; })[0] || ROLES[0];
     if (STAFF_SITE) S.staffTab = tab;
     var ops = opsChecks(), of = function (r) { return ops.filter(function (x) { return r.areas.indexOf(x.area) >= 0; }); };
     var h = toastHtml() + (API_URL && serverOld() && (ST.me.owner || !ST.me.hasOwner) ? updateCard() : '') +
-      '<section class="card staffhead"><div class="between"><b class="sh-ttl">' + (STAFF_SITE ? R.icon + ' ' + R.t + (R.id === 'all' ? '（会長）' : '係') : '🛠 役員ページ') + '</b><span class="sub">' + (mine ? 'あなたの係：' + esc(mine) : '<button class="link inl" type="button" data-gomem>あなた（' + esc(ST.me.name) + 'さん）の係はまだ（決める ›）</button>') + '</span></div>' +
+      '<section class="card staffhead"><div class="between"><b class="sh-ttl">' + (STAFF_SITE ? R.icon + ' ' + R.name : '🛠 役員ページ') + '</b><span class="sub">' + (mine ? 'あなたの係：' + esc(mine) : '<button class="link inl" type="button" data-gomem>あなた（' + esc(ST.me.name) + 'さん）の係はまだ（決める ›）</button>') + '</span></div>' +
       '<div class="stabs' + (STAFF_SITE ? ' hide' : '') + '" role="group" aria-label="係">' + ROLES.map(function (r) {
         var n = of(r).length, hi = of(r).filter(function (x) { return x.pri === 1; }).length;
         return '<button type="button" data-stab="' + r.id + '" aria-pressed="' + (r === R) + '"' + (my.indexOf(r) >= 0 ? ' class="mine"' : '') + '><span class="si">' + r.icon + '</span>' + r.t + (n ? '<i class="sn' + (hi ? ' hi' : '') + '">' + n + '</i>' : '') + '</button>';
@@ -2258,21 +2306,22 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       h += '<div class="sub" style="padding:0 4px">会長：' + (whoAll.length ? esc(whoAll.join('・')) : 'まだ決まっていません') + '</div>';
       h += '<section class="card"><h2>係ごとの「やること」</h2><div class="list">' + ROLES.slice(1).map(function (r) {
         var n = of(r).length, hi = of(r).filter(function (x) { return x.pri === 1; }).length, who = roleOwner(r);
-        return '<button type="button" class="opsit" data-stab="' + r.id + '"><span class="pill ' + (hi ? 'p-race' : n ? 'p-warn' : 'p-ok') + '">' + (hi ? '急ぎ' + hi : n ? n + '件' : '✓') + '</span><span class="main"><b>' + r.icon + ' ' + r.t + '係</b><span class="sub">' + (who.length ? esc(who.join('・')) : '担当が決まっていません') + '</span></span><span class="go">›</span></button>';
+        return '<button type="button" class="opsit" data-stab="' + r.id + '"><span class="pill ' + (hi ? 'p-race' : n ? 'p-warn' : 'p-ok') + '">' + (hi ? '急ぎ' + hi : n ? n + '件' : '✓') + '</span><span class="main"><b>' + r.icon + ' ' + r.name + '</b><span class="sub">' + (who.length ? esc(who.join('・')) : '担当が決まっていません') + '</span></span><span class="go">›</span></button>';
       }).join('') + '</div><div class="hint">係の担当は<button class="link inl" type="button" data-gomem>👥 メンバー・役員と係 ›</button>で、家族ごとに「係」を入れて決めます（例：副会長・会計係）。</div></section>';
     } else {
       var who = roleOwner(R);
       h += '<div class="sub" style="padding:0 4px">担当：' + (who.length ? esc(who.join('・')) : 'まだ決まっていません <button class="link inl" type="button" data-gomem>係を決める ›</button>') + '</div>';
     }
     h += '<section class="card"><h2>今やること<small>' + (todo.length ? todo.length + '件' : 'なし') + '</small></h2>' + (todo.length ? '<div class="list">' + todo.map(function (x) { return opsItem(x, ops.indexOf(x)); }).join('') + '</div>' : '<div class="todo-done">✓ いま、' + R.t + 'でやることはありません</div>') + '</section>';
+    h += linkCard(R);
     if (R.id === 'duty') h += dutyFlowCard();
     if (R.id === 'money') h += moneySummaryCard() + raceMoneyCard() + moneyGuideCard();
     if (R.id === 'race') h += raceGuideCard();
     if (R.id === 'race') h += raceMoneyCard();
-    h += '<section class="card"><h2>' + R.icon + ' ' + R.t + (R.id === 'all' ? '' : '係') + 'の道具</h2><div class="stools">' + R.tools.map(function (t, i) { return (t[2] && (!i || R.tools[i - 1][2] !== t[2]) ? '<div class="stg' + (/^主な|当番係の仕事/.test(t[2]) ? ' main' : '') + '">' + esc(t[2]) + '</div>' : '') + '<button type="button" data-stool="' + t[0] + '"' + (/^主な|当番係の仕事/.test(t[2] || '') ? '' : ' class="sub2"') + '>' + t[1] + '</button>'; }).join('') + '</div></section>';
+    h += '<section class="card"><h2>' + R.icon + ' ' + R.name + 'の道具</h2><div class="stools">' + R.tools.map(function (t, i) { return (t[2] && (!i || R.tools[i - 1][2] !== t[2]) ? '<div class="stg' + (/^主な|当番係の仕事/.test(t[2]) ? ' main' : '') + '">' + esc(t[2]) + '</div>' : '') + '<button type="button" data-stool="' + t[0] + '"' + (/^主な|当番係の仕事/.test(t[2] || '') ? '' : ' class="sub2"') + '>' + t[1] + '</button>'; }).join('') + '</div></section>';
     h += '<button class="link" type="button" id="adminAll" style="justify-self:start">すべての機能（今までの管理メニュー） ›</button>';
     view.innerHTML = h;
-    bindCommon(); bindOps(); bindDutyFlow();
+    bindCommon(); bindOps(); bindDutyFlow(); on('[data-lgo]', function () { goTo({ ev: this.dataset.lgo, etab: '手続き' }); });
     on('[data-stab]', function () { S.staffTab = this.dataset.stab; render(); window.scrollTo(0, 0); });
     on('#adminAll', function () { S.adminAll = true; render(); window.scrollTo(0, 0); });
     on('[data-gomem]', function () { S.admin = 'members'; S.toast = ''; render(); window.scrollTo(0, 0); });
@@ -4094,7 +4143,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     }).join('') + '</div>' : '<div class="sub">時刻表を入れると、エントリーした子の招集の一覧がここに出ます。</div>') + '</section>' });
     var now = steps.findIndex(function (x) { return !x.done; });
     // それぞれの手続きの担当（係）
-    var WHO = { '会長へ提出': ['race', '🏁 大会係'], '監督の了承': ['all', '🏛 会長'], 'エントリー': ['race', '🏁 大会係'], '集金': ['money', '💴 会計係'], '振込（会計）': ['money', '💴 会計係'], '集金（立替分）': ['money', '💴 会計係'], '当番に渡す': ['money', '💴 会計係'], '大会に払う': ['duty', '🧹 大会当番'], 'プログラム': ['race', '🏁 大会係'], 'リレー': ['race', '🏁 大会係'], '当日の受付': ['race', '🏁 大会係・当番'], '招集': ['duty', '🧹 当番'] };
+    var WHO = { '会長へ提出': ['race', '🏁 大会申込'], '監督の了承': ['all', '🏛 会長'], 'エントリー': ['race', '🏁 大会申込'], '集金': ['money', '💴 会計'], '振込（会計）': ['money', '💴 会計'], '集金（立替分）': ['money', '💴 会計'], '当番に渡す': ['money', '💴 会計'], '大会に払う': ['duty', '🧹 大会当番'], 'プログラム': ['race', '🏁 大会申込'], 'リレー': ['race', '🏁 大会申込'], '当日の受付': ['race', '🏁 大会申込・当番'], '招集': ['duty', '🧹 当番'] };
+    var nx = steps[now]; FLOWNOW = { label: nx ? nx.label : '', who: nx && WHO[nx.label] ? WHO[nx.label] : null, done: steps.filter(function (x) { return x.done; }).length, total: steps.length };
     var who = function (x) { var w = WHO[x.label]; return w ? '<span class="fwho w-' + w[0] + '">' + w[1] + '</span>' : ''; };
     var h = '<section class="card"><h2>手続きの流れ<small>' + steps.filter(function (x) { return x.done; }).length + ' / ' + steps.length + ' 済</small></h2><div class="fchart">' + steps.map(function (x, i) {
       return (i ? '<span class="farr" aria-hidden="true">→</span>' : '') + '<button type="button" class="fchip ' + (x.done ? 'done' : i === now ? 'now' : '') + '" data-fgo="fstep' + i + '"><b>' + (x.done ? '✓' : i + 1) + '</b>' + esc(x.label) + (WHO[x.label] ? '<small class="fcw">' + WHO[x.label][1].split(' ')[0] + '</small>' : '') + '</button>';

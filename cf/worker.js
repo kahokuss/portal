@@ -1,9 +1,10 @@
 // 河北SSポータル Cloudflare 版のサーバー（Workers + D1）
 // ・今のサーバーの処理（src/*.gs）を、そのまま動かす（cf/build.js が gas.js に埋め込む）
 // ・スプレッドシートのかわりに D1 に保存する（シート1つ＝1行）
-// ・LINE は使わない。リンクを知っている人が「わが家」を選んで使う。役員の家だけ合言葉がいる
+// ・LINE は使わない。リンクを知っている人が「わが家」を選んで使う。役員の家も選ぶだけ（合言葉なし）がいる
 import { createGas } from './gas.js';
 import { PAGES } from './pages.js';
+import { checkJaaf, jaafInfo, lineSet, linePush, lineWebhook } from './notify.mjs';
 
 const KEEP_CACHE = /^(fam:|pc:|dl:)/; // 招待番号など、次の呼び出しまで覚えておくもの
 
@@ -72,29 +73,73 @@ async function run(env, origin, fn) {
 }
 
 // ---- 「わが家」をえらぶ（LINE ログインのかわり） ----
+const STAFF_ID = 'STAFF'; // 役員ページのリンクで開く、共通の役員（人が変わっても設定いらず）
+/** えらぶ一覧：名簿の子ども。保護者がまだの子は「kid:名前」、もういる子はその家族 */
 function families(g) {
-  const fam = g.rows('家族'), kids = g.rows('子ども');
+  const fam = g.rows('家族').filter((f) => f.userId !== STAFF_ID && f.userId !== 'SYS'), kids = g.rows('子ども');
   const famId = (f) => f['家族ID'] || f.userId;
   const groups = {};
-  fam.forEach((f) => { const id = famId(f); (groups[id] = groups[id] || { id, users: [], kids: [], officer: false }).users.push(f); if (f['役員'] === '○' || f['管理者']) groups[id].officer = true; });
-  kids.forEach((k) => { const f = fam.find((x) => x.userId === k['保護者userId']); const id = f ? famId(f) : ''; if (groups[id] && k['名前']) groups[id].kids.push(k['名前']); });
-  return Object.values(groups).map((x) => ({ id: x.id, name: x.users.map((u) => u['表示名']).filter(Boolean)[0] || '（名前なし）', kids: x.kids, officer: x.officer }))
-    .sort((a, b) => (a.kids[0] || a.name).localeCompare(b.kids[0] || b.name, 'ja'));
+  kids.filter((k) => k['名前'] && (k['名簿'] === '○' || k['保護者userId'])).forEach((k) => {
+    const ps = String(k['保護者userId'] || '').split(/[,、\s]+/).filter(Boolean);
+    const f = fam.find((x) => ps.indexOf(x.userId) >= 0);
+    const id = f ? famId(f) : 'kid:' + k['名前'];
+    (groups[id] = groups[id] || { id, kids: [], grade: Number(k['学年']) || 0 }).kids.push(k['名前']);
+  });
+  return Object.values(groups).sort((a, b) => a.kids[0].localeCompare(b.kids[0], 'ja'));
 }
 function keyOf(g, userId) {
   const f = g.rows('家族').find((x) => x.userId === userId);
   return f && f['ポータルキー'] ? f['ポータルキー'] : null;
 }
-async function special(env, origin, action, p) {
-  if (action === 'families') return run(env, origin, (g) => ({ list: families(g), first: !g.rows('家族').length }));
+async function officerOnly(env, origin, key) {
+  const ok = await run(env, origin, (g) => g.rows('家族').some((f) => key && f['ポータルキー'] === key && (f['役員'] === '○' || f['管理者'])));
+  if (!ok) throw new Error('役員だけが使えます。');
+}
+async function special(env, origin, action, p, key) {
+  if (action === 'jaafInfo') return jaafInfo(env);
+  if (action === 'jaafCheck') { await checkJaaf(env, origin, { manual: true }); return jaafInfo(env); }
+  if (action === 'lineSet' || action === 'lineTest') await officerOnly(env, origin, key);
+  if (action === 'lineSet') { await lineSet(env, p); return jaafInfo(env); }
+  if (action === 'lineTest') {
+    const r = await linePush(env, '✓ ポータルからのテストです。陸協HPの新着は、このグループに届きます。');
+    if (!r.ok) throw new Error(r.why);
+    return true;
+  }
+  // 役員の合言葉で、まとめて入れる（名簿・予定・当番表の取り込みなど）。一時的な役員として動かし、終わったら消す
+  if (action === 'system') {
+    if (!env.OFFICER_PIN || String(p.pin || '') !== String(env.OFFICER_PIN)) throw new Error('役員の合言葉がちがいます。');
+    return run(env, origin, (g) => {
+      const ss = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID);
+      const key = g.ctx.portalKeyFor_('SYS', '（取り込み）', false), sh = ss.getSheetByName('家族'), h = sh.data[0];
+      sh.data.find((r) => r[0] === 'SYS')[h.indexOf('役員')] = '○';
+      const out = (p.calls || []).slice(0, 20).map((c) => { const t = g.ctx.doPost({ parameter: {}, postData: { contents: JSON.stringify({ action: c.action, key, payload: c.payload || {} }) } }).text; const o = JSON.parse(t); return o.error ? { error: o.error } : { message: (o.ok && o.ok.message) || 'ok' }; });
+      const sh2 = ss.getSheetByName('家族'); sh2.data = sh2.data.filter((r, i) => !i || r[0] !== 'SYS');
+      return out;
+    });
+  }
+  if (action === 'families') return run(env, origin, (g) => ({ list: families(g) }));
   if (action === 'pick') {
     return run(env, origin, (g) => {
-      const list = families(g), x = list.find((f) => f.id === p.id);
+      const x = families(g).find((f) => f.id === p.id);
       if (!x) throw new Error('見つかりません。もう一度えらんでください。');
-      if (x.officer && String(p.pin || '') !== String(env.OFFICER_PIN || '')) throw new Error(env.OFFICER_PIN ? '役員の合言葉がちがいます。' : '役員の合言葉がまだ決まっていません。');
-      const u = g.rows('家族').find((f) => (f['家族ID'] || f.userId) === x.id);
-      // キーがなければ作る（今のサーバーの処理のまま）
-      const k = keyOf(g, u.userId) || g.ctx.portalKeyFor_(u.userId, u['表示名'] || '', false);
+      if (!/^kid:/.test(x.id)) {
+        const u = g.rows('家族').find((f) => (f['家族ID'] || f.userId) === x.id);
+        return { key: keyOf(g, u.userId) || g.ctx.portalKeyFor_(u.userId, u['表示名'] || '', false) };
+      }
+      // はじめて：この子の家族をつくって、子どもに結びつける（名前を打たなくていい）
+      const kid = x.id.slice(4), userId = 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+      const k = g.ctx.portalKeyFor_(userId, kid.split(' ')[0] + 'さん', false);
+      const sh = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('子ども'), h = sh.data[0];
+      const row = sh.data.find((r, i) => i && r[h.indexOf('名前')] === kid);
+      const c = h.indexOf('保護者userId'); row[c] = [row[c], userId].filter(Boolean).join(',');
+      return { key: k };
+    });
+  }
+  if (action === 'staffKey') {
+    return run(env, origin, (g) => {
+      const k = keyOf(g, STAFF_ID) || g.ctx.portalKeyFor_(STAFF_ID, '役員', false);
+      const sh = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('家族'), h = sh.data[0], row = sh.data.find((r) => r[0] === STAFF_ID);
+      row[h.indexOf('役員')] = '○'; row[h.indexOf('管理者')] = '○';
       return { key: k };
     });
   }
@@ -103,7 +148,6 @@ async function special(env, origin, action, p) {
     if (!name) throw new Error('名前を入れてください。');
     return run(env, origin, (g) => {
       const first = !g.rows('家族').length;
-      if (first && String(p.pin || '') !== String(env.OFFICER_PIN || '')) throw new Error('はじめの家族（役員）は、役員の合言葉を入れてください。');
       const userId = 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
       const k = g.ctx.portalKeyFor_(userId, name, false);
       if (first) { // はじめの家族は、役員・管理者
@@ -122,6 +166,7 @@ const HTML = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-
 const JSONH = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 
 export default {
+  async scheduled(ev, env, ctx) { await schema(env.DB); ctx.waitUntil(checkJaaf(env, env.ORIGIN || 'https://kahoku-portal.kahokuss-rikujyo.workers.dev')); },
   async fetch(req, env) {
     const url = new URL(req.url), origin = url.origin;
     await schema(env.DB);
@@ -131,12 +176,13 @@ export default {
       if (!page) return url.pathname === '/staff' ? Response.redirect(origin + '/staff/', 301) : new Response('見つかりません', { status: 404 });
       return new Response(page.split('__ORIGIN__').join(origin), { headers: HTML });
     }
+    if (req.method === 'POST' && url.pathname === '/line') return lineWebhook(req, env);
     if (req.method === 'POST' && url.pathname === '/api') {
       const text = await req.text();
       let body = {};
       try { body = JSON.parse(text || '{}'); } catch (e) { return new Response('{"error":"bad request"}', { status: 400, headers: JSONH }); }
       try {
-        const sp = await special(env, origin, body.action, body.payload || {});
+        const sp = await special(env, origin, body.action, body.payload || {}, body.key || '');
         if (sp !== undefined) return new Response(JSON.stringify({ ok: sp }), { headers: JSONH });
         const out = await run(env, origin, (g) => g.ctx.doPost({ parameter: {}, postData: { contents: text } }).text);
         return new Response(out.replace(/もう一度「LINEでログイン」を押してください。?/g, '「わが家」をえらびなおしてください。'), { headers: JSONH });

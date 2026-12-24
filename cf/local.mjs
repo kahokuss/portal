@@ -33,11 +33,12 @@ export async function startLocal(port, env) {
   const srv = http.createServer(async (req, res) => {
     let body = ''; req.on('data', (c) => (body += c));
     req.on('end', async () => {
-      const r = await worker.fetch(new Request('http://localhost:' + port + req.url, { method: req.method, body: req.method === 'GET' ? undefined : body }), E);
+      const r = await worker.fetch(new Request('http://localhost:' + port + req.url, { method: req.method, body: req.method === 'GET' ? undefined : body, headers: req.headers }), E);
       res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()));
     });
   });
   await new Promise((ok) => srv.listen(port, ok));
+  srv.env = E;
   return srv;
 }
 

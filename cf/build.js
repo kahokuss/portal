@@ -36,5 +36,5 @@ function page(file) {
   return h.replace('<head>', '<head>\n<meta name="robots" content="noindex">');
 }
 fs.writeFileSync(path.join(__dirname, 'dist/pages.js'), 'export const PAGES = ' + JSON.stringify({ lite: page('index.html'), staff: page('staff/index.html') }) + ';\n');
-fs.copyFileSync(path.join(__dirname, 'worker.js'), path.join(__dirname, 'dist/worker.js'));
+['worker.js', 'notify.mjs', 'jaaf.mjs'].forEach((f) => fs.copyFileSync(path.join(__dirname, f), path.join(__dirname, 'dist', f)));
 console.log('cf/dist/gas.js を作りました（' + Math.round(out.length / 1024) + 'KB）');

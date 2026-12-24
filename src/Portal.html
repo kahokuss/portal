@@ -1454,6 +1454,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         var un = eligible(e).filter(function (k) { return !entryOf(e.key, k.name); });
         if (un.length) add(diff(today, det.deadline) <= 3 ? 1 : 2, '大会', md(e.date) + ' ' + e.title + '：エントリー未回答 ' + un.length + '人', '締切 ' + md(det.deadline) + '（あと' + diff(today, det.deadline) + '日）。LINEで声かけを', { ev: e.key, etab: 'エントリー' }, un.length);
       }
+      if (n <= 10 && !(taskOf(e.key, '集合の周知', '') || {}).done) add(n <= 4 ? 1 : 2, '会長', md(e.date) + ' ' + e.title + '：集合時間と場所を周知', '主催・監督に確かめて、部内に知らせる（文は手続きの流れにあります）', { ev: e.key, etab: '手続き' });
       if (n <= 10 && !ST.timetable.some(function (r) { return r.key === e.key; })) add(n <= 5 ? 1 : 2, '大会', md(e.date) + ' ' + e.title + '：タイムテーブルがまだ', 'プログラムが届いたら貼り付けるだけ。当番の人も入れられます', { ev: e.key, etab: 'タイムテーブル' });
       // 参加費：大会係 → 会計係のバトン
       if (!(det.feeSet || det.fee) && n <= 90) add(n <= 21 ? 2 : 3, '大会', md(e.date) + ' ' + e.title + '：参加費（1人・1種目）がまだ', '要項が出たら「案内を直す」で入れると、保護者に案内され、会計係の集金が始まります（なしなら 0）', { editRace: e.key });
@@ -2627,6 +2628,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function copyText(t) {
     try { navigator.clipboard.writeText(t).then(function () { S.toast = '✅ コピーしました'; S.toastErr = false; render(); }, function () { prompt('コピーしてください', t); }); } catch (err) { prompt('コピーしてください', t); }
   }
+  document.addEventListener('click', function (ev) { var g = ev.target.closest && ev.target.closest('[data-goadmin]'); if (g) { goTo({ admin: g.dataset.goadmin }); window.scrollTo(0, 0); } });
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-copytext]'); if (b) copyText(b.dataset.copytext); });
   function bindCopy() {
     var b = document.getElementById('copyBtn'); if (!b) return;
@@ -4121,6 +4123,16 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var man = canManage(e.key), det = e.detail || {}, steps = [];
     var tdone = function (kind) { return !!(taskOf(e.key, kind, '') || {}).done; };
     var fl = applyFlow(e);
+    // 大会申込：部内の出欠とりまとめ（保護者の回答を集める）
+    if (det.deadline) {
+      var elig = eligible(e), ans = elig.filter(function (k) { return entryOf(e.key, k.name); }), unans = elig.filter(function (k) { return !entryOf(e.key, k.name); });
+      var recruitText = '🏁 ' + e.title + '（' + md(e.date) + '）\n参加・不参加をポータルの「エントリー」で答えてください。\n締切：' + md(det.deadline) + (det.fee ? '\n参加費：' + yen(det.fee) + '／' + feeUnit(det) : '') + '\n' + (HOME_URL || location.origin + '/');
+      steps.push({ label: '部内の出欠', done: ST.today > det.deadline || (elig.length > 0 && !unans.length), html: '<section class="card"><h2>部内の出欠とりまとめ<small>' + ans.length + '/' + elig.length + '人 回答</small></h2>' +
+        '<div class="sub">保護者が「エントリー」で参加・不参加と種目を答えます。締切 <b>' + md(det.deadline) + '</b>（主催の申込期限の10日前）。</div>' +
+        (unans.length ? '<div class="sub">まだ：' + esc(unans.slice(0, 12).map(function (k) { return k.name; }).join('、')) + (unans.length > 12 ? ' ほか' : '') + '</div>' : '') +
+        '<div class="copybox">' + esc(recruitText) + '</div><button class="btn small" type="button" data-copytext="' + esc(recruitText) + '">募集の文をコピー（LINEに貼る）</button>' +
+        '<button class="link" type="button" data-et="エントリー">エントリーの一覧で確かめる ›</button></section>' });
+    }
     if (fl) {
       steps.push({ label: '会長へ提出', done: tdone('会長へ提出'), html: taskCard(e, '会長へ提出', 'とりまとめを会長に提出', 'クラブ内の締切（' + md(fl.close) + '）のあと、参加する子と種目をまとめて会長に出します。', man) +
         '<section class="card howto"><h2>会長に送る文<small>コピーしてLINEで</small></h2><div class="copybox">' + esc(chiefText(e)) + '</div><button class="btn small" type="button" data-copytext="' + esc(chiefText(e)) + '">文章をコピー</button>' +
@@ -4160,6 +4172,14 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       var payDone = ST.ledger.some(function (x) { return x.key === e.key && x.kind === '支払い'; }) || tdone('参加費支払い');
       steps.push({ label: '大会に払う', done: payDone, html: payCard(e, feeSum(e, paid.map(function (k) { return k.name; })), man) + (det.fee ? '' : '<div class="hint">参加費（1人あたり）は「案内を直す」で入れると、集金の一覧と合計が出ます。</div>') });
     }
+    // 会長：集合時間と場所を確認して周知。運営：大会当番（保護者2名）を決める
+    var meetText = '🏁 ' + e.title + '（' + md(e.date) + '）\n集合：' + (det.meetTime || '（時刻）') + ' ' + (det.meetPlace || det.place || e.place || '（場所）') + (det.items && det.items.length ? '\n持ち物：' + det.items.join('、') : '') + (dutyText(e.key) ? '\n大会当番：' + dutyText(e.key) : '');
+    steps.push({ label: '集合の周知', done: tdone('集合の周知'), html: taskCard(e, '集合の周知', '集合時間と場所の周知（会長）', '集合時間と場所を主催・監督に確かめて、部内（保護者のLINE）に知らせます。', man) +
+      '<section class="card howto"><div class="copybox">' + esc(meetText) + '</div><button class="btn small" type="button" data-copytext="' + esc(meetText) + '">周知の文をコピー</button>' + (det.meetTime ? '' : '<div class="hint">集合時刻は「案内を直す」で入れると、文に入ります。</div>') + '</section>' });
+    var dn = dutyOf(e.key);
+    steps.push({ label: '大会当番', done: dn.length >= 2, html: '<section class="card"><h2>大会当番を決める（運営）' + (dn.length >= 2 ? '<span class="pill p-ok">済</span>' : '<span class="pill p-warn">' + dn.length + '/2人</span>') + '</h2>' +
+      '<div class="sub">大会ごとに保護者2名。当日は場所取り・受付・プログラム購入・2種目同時出場届・欠場届・リレーオーダーなど。</div><div class="sub">いま：<b>' + (dn.length ? esc(dutyText(e.key)) : 'まだ決まっていません') + '</b></div>' +
+      (man && !LITE ? '<button class="link" type="button" data-goadmin="dutycal">当番カレンダーで決める ›</button>' : '') + '</section>' });
     steps.push({ label: 'プログラム', done: tdone('プログラム'), html: taskCard(e, 'プログラム', 'プログラム・組み合わせ', 'プログラムや番組編成が出たら写真を載せ、「時刻表」に時刻を入れてください。', man) });
     var teams = relayTeams(e);
     if (teams.length || eventRaces(e).some(isRelay)) {
@@ -4177,9 +4197,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     steps.push({ label: '招集', done: pairs.length > 0 && called === pairs.length, html: '<section class="card"><h2>招集<small>' + called + '/' + pairs.length + '</small></h2>' + (pairs.length ? '<div class="list">' + pairs.map(function (p) {
       return '<div class="between"><span><b class="callt">' + esc(p.r.call || '—') + '</b> ' + esc(p.k.name) + ' <span class="sub">' + esc(p.r.race + ' ' + (p.r.group || '') + ' ' + (p.r.heat || '')) + '</span></span>' + callBtn(e, p.r, p.k) + '</div>';
     }).join('') + '</div>' : '<div class="sub">時刻表を入れると、エントリーした子の招集の一覧がここに出ます。</div>') + '</section>' });
+    steps.push({ label: '記録の更新', done: tdone('記録の更新') || ST.results.some(function (r) { return r.key === e.key; }), html: taskCard(e, '記録の更新', '結果から記録を更新（運営）', 'リザルトが出たら「結果」タブに入れると、ベスト記録も自動で更新されます。', man) });
     var now = steps.findIndex(function (x) { return !x.done; });
     // それぞれの手続きの担当（係）
-    var WHO = { '会長へ提出': ['race', '🏁 大会申込'], '監督の了承': ['all', '🏛 会長'], 'エントリー': ['race', '🏁 大会申込'], '集金': ['money', '💴 会計'], '振込（会計）': ['money', '💴 会計'], '集金（立替分）': ['money', '💴 会計'], '当番に渡す': ['money', '💴 会計'], '大会に払う': ['duty', '🧹 大会当番'], 'プログラム': ['race', '🏁 大会申込'], 'リレー': ['race', '🏁 大会申込'], '当日の受付': ['race', '🏁 大会申込・当番'], '招集': ['duty', '🧹 当番'] };
+    var WHO = { '部内の出欠': ['race', '🏁 大会申込'], '集合の周知': ['all', '🏛 会長'], '大会当番': ['duty', '🧹 運営'], '記録の更新': ['duty', '🧹 運営'], '会長へ提出': ['race', '🏁 大会申込'], '監督の了承': ['all', '🏛 会長'], 'エントリー': ['race', '🏁 大会申込'], '集金': ['money', '💴 会計'], '振込（会計）': ['money', '💴 会計'], '集金（立替分）': ['money', '💴 会計'], '当番に渡す': ['money', '💴 会計'], '大会に払う': ['duty', '🧹 大会当番'], 'プログラム': ['race', '🏁 大会申込'], 'リレー': ['race', '🏁 大会申込'], '当日の受付': ['race', '🏁 大会申込・当番'], '招集': ['duty', '🧹 当番'] };
     var nx = steps[now]; FLOWNOW = { label: nx ? nx.label : '', who: nx && WHO[nx.label] ? WHO[nx.label] : null, done: steps.filter(function (x) { return x.done; }).length, total: steps.length };
     var who = function (x) { var w = WHO[x.label]; return w ? '<span class="fwho w-' + w[0] + '">' + w[1] + '</span>' : ''; };
     var h = '<section class="card"><h2>手続きの流れ<small>' + steps.filter(function (x) { return x.done; }).length + ' / ' + steps.length + ' 済</small></h2><div class="fchart">' + steps.map(function (x, i) {

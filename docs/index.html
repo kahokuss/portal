@@ -787,8 +787,14 @@ body.staffsite .sitesw { background: #f6f3fc; }
 .fwho.w-duty { background: #eaf6ee; border-color: #8cc5a0; color: #2b6e43; }
 /* 係の色：会長＝紫・運営＝緑・大会申込＝青・会計＝橙 */
 :root { --rc-all: #9b5fb8; --rc-duty: #3f9a63; --rc-race: #4f84c4; --rc-money: #d48a1c; }
-.card.rc { border-left: 5px solid var(--rcc, var(--line)); background: color-mix(in srgb, var(--rcc) 9%, var(--surface)); }
-.card.rc .stools button, .card.rc .opsit { background: color-mix(in srgb, var(--rcc) 4%, var(--surface)); border-color: color-mix(in srgb, var(--rcc) 35%, var(--line)); }
+.card.rc { border: 1.5px solid color-mix(in srgb, var(--rcc) 45%, var(--line)); border-left: 6px solid var(--rcc, var(--line)); background: color-mix(in srgb, var(--rcc) 16%, var(--surface)); }
+.card.rc > h2 { color: color-mix(in srgb, var(--rcc) 70%, var(--fg, #222)); }
+.card.rc .stools button, .card.rc .opsit, .card.rc .choice.duty button[aria-pressed="false"] { background: color-mix(in srgb, var(--rcc) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--rcc) 40%, var(--line)); border-radius: 12px; }
+.card.rc .list .opsit { margin-bottom: 6px; padding: 10px 12px; }
+@media (prefers-color-scheme: dark) {
+  .card.rc { background: color-mix(in srgb, var(--rcc) 20%, var(--surface)); }
+  .card.rc .stools button, .card.rc .opsit, .card.rc .choice.duty button[aria-pressed="false"] { background: color-mix(in srgb, var(--rcc) 12%, var(--surface)); }
+}
 .rc-data { --rcc: #6b7a90; }
 .rc-all { --rcc: var(--rc-all); } .rc-duty { --rcc: var(--rc-duty); } .rc-race { --rcc: var(--rc-race); } .rc-money { --rcc: var(--rc-money); }
 .staffnav button.rc-all, .staffnav button.rc-duty, .staffnav button.rc-race, .staffnav button.rc-money { border-top: 3px solid transparent; }
@@ -931,7 +937,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "1561475116";
+var BUILD = "f3bda34374";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "94497f2d40";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ

@@ -83,7 +83,8 @@ export async function checkJaaf(env, origin, opt) {
   if (prev && !prev.some((x) => x.year)) prev = prev.concat(now.filter((x) => x.year));
   const today = jst().slice(0, 10), cut = new Date(Date.now() - 30 * 86400000 + 9 * 3600000).toISOString().slice(0, 10);
   // はじめての時は、今ある分を「既読」にする（全部が新着にならないよう）
-  const news = prev ? diffJaaf(prev, now).filter((n) => !n.race.date || n.race.date >= cut) : [];
+  // もう終わった大会は「新しい大会」にしない（読み取りを直して見えるようになった分など）。資料の追加は知らせる
+  const news = prev ? diffJaaf(prev, now).filter((n) => !n.race.date || n.race.date >= cut).filter((n) => !(n.kind === 'race' && n.race.date && n.race.date < today)) : [];
   // ページから一時的に消えた最近の大会も覚えておく（前年度ページが読めなかった日の翌日に、また新着にならないよう）
   await setMeta(env, 'jaaf', mergeJaaf([now, (prev || []).filter((r) => r.date && r.date >= cut)]));
   const log = await getMeta(env, 'jaafNews', []);

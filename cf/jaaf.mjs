@@ -29,7 +29,7 @@ export function parseJaaf(html, opt) {
   const fy = fyA || pageFiscalYear(html) || opt.fy || fiscalYear(opt.now);
   const yearOf = (mo) => (mo >= 4 ? fy : fy + 1);
   const out = [];
-  const re = /id="(\d{4})-([a-z]{3})"|<strong>(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(?:[（(][^）)]*[）)])?[^<]{0,12}<\/strong>/g;
+  const re = /id="(\d{4})-([a-z]{3})"|<strong>(?:<strong>)*(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})(?![\d\/])(?:<strong>)*(?:[（(][^）)]*[）)])?[^<]{0,12}<\/strong>/g;
   const marks = []; let m, anchor = null;
   while ((m = re.exec(html))) {
     if (m[1]) { anchor = { y: Number(m[1]), mon: m[2] }; continue; }

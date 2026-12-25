@@ -4562,7 +4562,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
 
   // ---- 大会の状況・資料・履歴 ----
-  var STEPS = ['案内待ち', '募集中', '申込準備', '申込済み', '受付済み', '終了'];
+  var STEPS = ['案内待ち', '案内前', '募集中', '申込準備', '申込済み', '受付済み', '終了'];
   /** 参加費の単位（1人／1種目）と、その子の参加費（1種目いくらなら、エントリーした種目の数をかける） */
   function feeUnit(det) { return (det || {}).feeUnit === '種目' ? '種目' : '人'; }
   function feeOfKid(e, name) { var det = e.detail || {}, x = entryOf(e.key, name); if (!det.fee) return 0; return det.fee * (feeUnit(det) === '種目' ? Math.max(1, x && x.races ? x.races.length : 1) : 1); }
@@ -4631,6 +4631,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     if (done('受付')) return '受付済み';
     if (done('エントリー控え')) return '申込済み';
     if (!det) return '案内待ち';
+    if (!done('部内案内')) return '案内前';   // 情報は入っても、部内に案内するまでは募集中にしない
     if (det.deadline && ST.today > det.deadline) return '申込準備';
     return '募集中';
   }
@@ -4660,9 +4661,12 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     // 「済」は入れたら自動で付く。役員が「取り消す」「済にする」で手で変えたときは、そちらを使う
     var manual = function (k, auto) { var t = taskOf(e.key, k, ''); return t ? !!t.done : auto; };
     var tog = function (k, d) { return ST.me.admin || canManage(e.key) ? ' <button class="link" type="button" data-stog="' + k + '" data-on="' + (d ? '' : '1') + '">' + (d ? '済を取り消す' : '済にする') + '</button>' : ''; };
-    var dInfo = manual('情報入力', !!e.detail), dFee = manual('参加費入力', !!(det.feeSet || det.fee));
-    rows.push({ t: '大会の情報を入れる', done: dInfo, sub: (e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ') + fixA + tog('情報入力', dInfo) });
-    rows.push({ t: '参加費（1人・1種目）を入れる', done: dFee, sub: (det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）') + fixA + tog('参加費入力', dFee) });
+    var annDone = !!(taskOf(e.key, '部内案内', '') || {}).done;
+    var dInfo = manual('情報入力', !!e.detail) && annDone, dFee = manual('参加費入力', !!(det.feeSet || det.fee)) && annDone;
+    var annBtn = ST.me.admin || canManage(e.key) ? ' <button class="link" type="button" data-annc="1">部内に案内したら済にする</button>' : '';
+    var inInfo = !annDone && manual('情報入力', !!e.detail), inFee = !annDone && manual('参加費入力', !!(det.feeSet || det.fee));
+    rows.push({ t: '大会の情報を入れる', done: dInfo, soft: inInfo, sub: (e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ') + fixA + (annDone ? tog('情報入力', dInfo) : inInfo ? annBtn : '') });
+    rows.push({ t: '参加費（1人・1種目）を入れる', done: dFee, soft: inFee, sub: (det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）') + fixA + (annDone ? tog('参加費入力', dFee) : inFee ? annBtn : '') });
     // 部内への案内（LINEグループなどで知らせた）は、役員が「案内した」を押して済にする
     var annc = taskOf(e.key, '部内案内', ''), can = canManage(e.key) || ST.me.admin;
     rows.push({ t: '部内への案内', done: !!(annc && annc.done), sub: annc && annc.done ? esc(annc.memo || '') + (can ? ' <button class="link" type="button" data-annc="0">取り消す</button>' : '') : 'まだ' + (can ? '（LINEグループなどで知らせたら押す） <button class="btn small" type="button" data-annc="1">📣 案内した</button>' : '') });
@@ -4678,7 +4682,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     // オーダーの締切がまだなくても、リレーがある大会は「オーダーの提出」を出す
     if (!rows.some(function (r) { return /の提出$/.test(r.t); }) && eventRaces(e).some(isRelay)) rows.splice(rows.length - 1, 0, { t: (legWord(e) === '区' ? 'オーダー' : 'リレーのオーダー') + 'の提出', done: false, sub: 'まだ（チームとメンバーを入れてください）', go: '種目|relay' });
     rows.push({ t: '大会', done: e.date < ST.today, sub: md(e.date) + (e.date >= ST.today ? '（' + (e.date === ST.today ? '今日' : 'あと' + diff(ST.today, e.date) + '日') + '）' : '') });
-    var now = rows.findIndex(function (r) { return !r.done; });
+    var now = rows.findIndex(function (r) { return !r.done && !r.soft; });
     // いまの日時の線：それぞれの手順の締切（日時）を見て、まだ来ていない最初の手順の前に引く
     rows.forEach(function (r) {
       if (r.dl) r.at = dlOf(e, r.dl);
@@ -4693,7 +4697,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         var cls = r.done ? 'done' : k === now ? 'now' : '';
         // 役員・当番は、押すと入れる場所へ（クラブ内の回答はみんな）
         var goA = r.go && (canManage(e.key) || r.go === 'エントリー') ? ' data-sgo="' + r.go + '"' : '';
-        return (k === nowIdx ? nowLine : '') + '<div class="srow ' + cls + '"><span class="snum">' + (r.done ? '✓' : k + 1) + '</span><span class="smain"><span class="shd"><b' + (goA ? ' class="sgo" role="button" tabindex="0"' + goA : '') + '>' + r.t + (goA ? ' ›' : '') + '</b>' + (r.done ? '<span class="pill p-ok">済</span>' : k === now ? '<span class="pill p-race">いまここ</span>' : '') + '</span>' +
+        return (k === nowIdx ? nowLine : '') + '<div class="srow ' + cls + '"><span class="snum">' + (r.done ? '✓' : k + 1) + '</span><span class="smain"><span class="shd"><b' + (goA ? ' class="sgo" role="button" tabindex="0"' + goA : '') + '>' + r.t + (goA ? ' ›' : '') + '</b>' + (r.done ? '<span class="pill p-ok">済</span>' : r.soft ? '<span class="pill p-gray">入力済み・案内まだ</span>' : k === now ? '<span class="pill p-race">いまここ</span>' : '') + '</span>' +
           (r.sub ? '<span class="sub">' + r.sub + '</span>' : '') + (r.dl ? dlChip(e, r.dl, r.done) : '') + '</span></div>';
       }).join('') + (nowIdx === rows.length ? nowLine : '') + '</div>' + (det.organizer ? '<div class="sub">主催：' + esc(det.organizer) + '</div>' : '');
     if (ST.me.admin && !LITE) h += '<div class="row"><button class="btn small" type="button" data-fixrace="' + e.key + '">✎ 大会の内容を直す</button><span class="sub">名前・日付・会場・期限・参加費・持ち物・要項など</span></div>';

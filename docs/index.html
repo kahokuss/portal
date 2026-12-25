@@ -940,9 +940,9 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "a118048170";
+var BUILD = "43908ca04f";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
-var EXPECT_SERVER = "c5f6ce39a2";
+var EXPECT_SERVER = "3c06f41ce8";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
 var LITE = true;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
@@ -5910,6 +5910,25 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       (lines.some(function (l) { return l.pts.some(isAided); }) ? '<div class="sub">白ぬきの点は追い風参考（追い風2.0より強い）。</div>' : '');
     return '<div class="chart"><div class="lbl">' + esc(race) + ' を比べる<span class="sub">（' + (hb ? '上ほど遠く・高く' : '上ほど速い') + '）</span></div>' + legend +
       '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(race) + 'の記録の比較">' + g + body + xl + '</svg><div class="rtip">点をタップすると、日付と大会が出ます</div></div>';
+  }
+  /** 記録を直す・消す（役員）：選んだ子のこの種目の記録を全部並べて、1件ずつ直す */
+  function recEditHtml(names, R) {
+    var list = ST.results.filter(function (r) { return names.indexOf(r.child) >= 0 && canon(r.race) === R.race && r.id; }).sort(function (a, b) { return a.child < b.child ? -1 : a.child > b.child ? 1 : a.date < b.date ? 1 : -1; });
+    if (!list.length) return '';
+    var meetOf = function (r) { return String(r.meet || '').replace(/^\d{4}-\d{2}-\d{2}\s*/, ''); };
+    return '<details class="hint"' + (R.edit || R.editOpen ? ' open' : '') + ' id="recEdit"><summary>✏️ この記録を直す・消す（' + list.length + '件）</summary><div class="list">' + list.map(function (r) {
+      if (R.edit === r.id) {
+        return '<form class="card" data-recform="' + esc(r.id) + '" style="gap:6px">' +
+          '<label>名前<input name="child" value="' + esc(r.child) + '"' + (r.kind === 'OB' ? ' readonly' : ' list="recKids"') + '></label>' +
+          '<div class="row"><label>種目<input name="race" value="' + esc(r.race) + '" style="width:8em"></label><label>記録<input name="record" value="' + esc(r.record) + '" style="width:6em" inputmode="decimal"></label><label>風速<input name="wind" value="' + esc(windOf(r) === null ? '' : windTxt(r) || String(windOf(r))) + '" placeholder="+1.2" style="width:5em"></label></div>' +
+          '<div class="row"><label>日付<input name="date" type="date" value="' + esc(r.date) + '"></label>' + (r.kind === 'OB' ? '' : '<label>区分<select name="kind"><option' + (r.kind === '公式' ? ' selected' : '') + '>公式</option><option' + (r.kind === '練習' ? ' selected' : '') + '>練習</option></select></label>') + '</div>' +
+          '<label>大会<input name="meet" value="' + esc(meetOf(r)) + '"></label>' +
+          '<datalist id="recKids">' + ST.kids.map(function (k) { return '<option value="' + esc(k.name) + '">'; }).join('') + '</datalist>' +
+          '<div class="row"><button class="btn small" type="submit">直す</button><button class="btn small ghost" type="button" data-recx>やめる</button><button class="btn small ghost danger" type="button" data-rdel2="' + esc(r.id) + '">この記録を消す</button></div></form>';
+      }
+      return '<div class="between"><span>' + (names.length > 1 ? esc(r.child) + '　' : '') + md(r.date) + '　<b>' + esc(r.record) + '</b>' + (windTxt(r) ? ' <span class="sub">風 ' + windTxt(r) + '</span>' : '') + (isAided(r) ? ' <span class="pill p-gray">追参</span>' : '') + (r.kind === '練習' ? ' <span class="pill p-gray">練習</span>' : '') +
+        '<span class="sub" style="display:block">' + esc(meetOf(r)) + '</span></span><button class="btn small ghost" type="button" data-recedit="' + esc(r.id) + '">直す</button></div>';
+    }).join('') + '</div><div class="sub">取り込みのまちがい（日付・大会・種目のずれ、別の子の記録など）はここで直せます。</div></details>';
   }
   function isRelayKey(k) { return String(k).indexOf('リレー') === 0; }
   /** その子・その種目の記録を全部（新しい順） */

@@ -673,6 +673,16 @@ async function openPortal(browser, gas, userId, name) {
       await a.click('.rchart .hit >> nth=0');
       assert.ok((await a.textContent('.rtip')).includes('春季記録会'));
       await a.shot('15-records');
+      // 取り込んだ記録を直す（日付・記録・風速）
+      await a.click('#recEdit summary');
+      await a.click('[data-recedit] >> nth=0');
+      await a.fill('[data-recform] [name=record]', '15.44');
+      await a.fill('[data-recform] [name=wind]', '+2.4');
+      await a.click('[data-recform] button[type=submit]');
+      await a.idle();
+      const fixed = gas.rows('結果').find((r) => r['記録'] === '15.44');
+      assert.ok(fixed && /風 \+2\.4/.test(fixed['メモ']), '記録と風速を直せる');
+      assert.ok((await a.textContent('#view')).includes('に直しました'));
       await a.click('[data-nav="events"]');
       await a.click('[data-f="カレンダー"]');
       await a.click('[data-cm="-1"]');

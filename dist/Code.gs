@@ -1376,7 +1376,7 @@ function handleStaff_(ev) {
  *   LINE_LOGIN_CHANNEL_SECRET … LINE ログインのチャネルシークレット（必須）
  */
 /** サーバー（Apps Script）の版。tools/build-pages.js が dist/Code.gs を作るときに入れる（画面の版とくらべて、古いままなら知らせる） */
-const SERVER_VERSION = 'c5f6ce39a2';
+const SERVER_VERSION = '3c06f41ce8';
 
 const CONFIG = {
   TIMEZONE: 'Asia/Tokyo',
@@ -2845,6 +2845,7 @@ const API_ACTIONS = {
   saveRoster: { admin: true, run: saveRosterAction_ },
   removeRoster: { admin: true, run: removeRosterAction_ },
   graduateKid: { admin: true, run: graduateKidAction_ },
+  editRecord: { admin: true, run: editRecordAction_ },
   becomeOwner: { run: becomeOwnerAction_ },
   setOwner: { admin: true, run: setOwnerAction_ },
   adminCode: { admin: true, raw: true, run: adminCodeAction_ },
@@ -3863,6 +3864,35 @@ function saveResultAction_(ctx, p) {
   });
   logHistory_(ev.eventKey, ctx, '結果：' + child + ' ' + race + ' ' + record);
   return child + ' ' + race + ' ' + record + ' を記録しました';
+}
+
+/**
+ * 記録を直す（役員だけ）。取り込んだ過去の記録など、大会に結びつかない記録も直せる。
+ * 名前・種目・記録・日付・大会・風速・区分（公式／練習）。風速はメモの「風 +1.2」を書きかえる
+ */
+function editRecordAction_(ctx, p) {
+  const race = String(p.race || '').trim().slice(0, 30);
+  const record = toHalfWidth_(p.record || '').trim().replace(/\s/g, '').slice(0, 20);
+  const date = toHalfWidth_(p.date || '').trim().replace(/\//g, '-');
+  if (!race) throw new Error('種目を入れてください。');
+  if (!record) throw new Error('記録を入れてください（例：15.21、1:01.27、3m20）。');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('日付は 2026-09-27 の形で入れてください。');
+  const w = toHalfWidth_(p.wind == null ? '' : p.wind).trim().replace(/[‐−–ー]/g, '-');
+  if (w && !/^[+-]?\d{1,2}(\.\d)?$/.test(w)) throw new Error('風速は +1.2・-0.5 の形で入れてください（ないときは空欄）。');
+  let msg = '';
+  withLock_(() => {
+    const row = readRows_(SHEETS.RESULTS).find((r) => r.id && r.id === p.id);
+    if (!row) throw new Error('記録が見つかりません。');
+    const child = String(p.child || row['子ども']).trim();
+    if (child !== row['子ども'] && !activeChildren_().some((c) => c.name === child)) throw new Error('名簿にない名前です。');
+    let memo = String(row['メモ'] || '').split('・').filter((x) => x && !/^風\s*[+-]?\d/.test(x));
+    if (w) memo.push('風 ' + (/^[+-]/.test(w) ? w : '+' + w));
+    const meet = String(p.meet == null ? String(row['大会・練習'] || '').replace(/^\d{4}-\d{2}-\d{2}\s*/, '') : p.meet).trim().slice(0, 60);
+    const kind = row['区分'] === 'OB' ? 'OB' : p.kind === '練習' ? '練習' : p.kind === '公式' ? '公式' : row['区分'];
+    updateRow_(SHEETS.RESULTS, Object.assign(row, { '子ども': child, '種目': race, '記録': record, '大会・練習': (date + ' ' + meet).trim(), '区分': kind, 'メモ': memo.join('・').slice(0, 100) }));
+    msg = child + ' ' + race + ' ' + record + '（' + date + '）に直しました';
+  });
+  return msg;
 }
 
 function deleteResultAction_(ctx, p) {

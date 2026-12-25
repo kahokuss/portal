@@ -940,9 +940,9 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "6c87c82785";
+var BUILD = "d5a8a5972e";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
-var EXPECT_SERVER = "2bb508b796";
+var EXPECT_SERVER = "e19b6acb93";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
 var LITE = true;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
@@ -1792,6 +1792,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     });
     on('#noteWrong', function () { flashTo('secCmt'); var t = document.querySelector('#cmtForm textarea, #cmtForm input'); if (t) t.focus(); });
     on('#editRace', function () { S.draft = draftFrom(e); S.filled = {}; S.tab = 'admin'; S.admin = 'race'; S.toast = ''; render(); window.scrollTo(0, 0); });
+    on('[data-stog]', function () { call('setTask', { key: e.key, kind: this.dataset.stog, target: '', done: !!this.dataset.on, memo: md(ST.today) + ' ' + (this.dataset.on ? '済' : '取り消し') }); });
     on('[data-annc]', function () { var on1 = this.dataset.annc === '1'; if (!on1 && !confirm('「部内への案内」を、まだにもどしますか？')) return; call('setTask', { key: e.key, kind: '部内案内', target: '', memo: on1 ? md(ST.today) + ' ' + nowHM().replace(/^0/, '') + ' 案内' : '', done: on1 }); });
     on('[data-fixrace]', function () { S.draft = draftFrom(e); S.filled = {}; S.tab = 'admin'; S.admin = 'race'; S.toast = ''; render(); window.scrollTo(0, 0); });
     on('#raceDelGo', function () { S.draft = draftFrom(e); S.filled = {}; S.tab = 'admin'; S.admin = 'race'; S.toast = ''; render(); setTimeout(function () { flashTo('raceDelCard'); }, 30); });
@@ -4115,8 +4116,12 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var tdone = function (k) { return !!(taskOf(e.key, k, '') || {}).done; };
     var rows = [];
     var fixA = ST.me.admin && !LITE ? ' <button class="link" type="button" data-fixrace="' + e.key + '">✎ 直す</button>' : '';
-    rows.push({ t: '大会の情報を入れる', done: !!e.detail, sub: (e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ') + fixA });
-    rows.push({ t: '参加費（1人・1種目）を入れる', done: !!(det.feeSet || det.fee), sub: (det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）') + fixA });
+    // 「済」は入れたら自動で付く。役員が「取り消す」「済にする」で手で変えたときは、そちらを使う
+    var manual = function (k, auto) { var t = taskOf(e.key, k, ''); return t ? !!t.done : auto; };
+    var tog = function (k, d) { return ST.me.admin || canManage(e.key) ? ' <button class="link" type="button" data-stog="' + k + '" data-on="' + (d ? '' : '1') + '">' + (d ? '済を取り消す' : '済にする') + '</button>' : ''; };
+    var dInfo = manual('情報入力', !!e.detail), dFee = manual('参加費入力', !!(det.feeSet || det.fee));
+    rows.push({ t: '大会の情報を入れる', done: dInfo, sub: (e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ') + fixA + tog('情報入力', dInfo) });
+    rows.push({ t: '参加費（1人・1種目）を入れる', done: dFee, sub: (det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）') + fixA + tog('参加費入力', dFee) });
     // 部内への案内（LINEグループなどで知らせた）は、役員が「案内した」を押して済にする
     var annc = taskOf(e.key, '部内案内', ''), can = canManage(e.key) || ST.me.admin;
     rows.push({ t: '部内への案内', done: !!(annc && annc.done), sub: annc && annc.done ? esc(annc.memo || '') + (can ? ' <button class="link" type="button" data-annc="0">取り消す</button>' : '') : 'まだ' + (can ? '（LINEグループなどで知らせたら押す） <button class="btn small" type="button" data-annc="1">📣 案内した</button>' : '') });

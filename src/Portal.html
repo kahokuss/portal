@@ -6377,6 +6377,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(child + 'の' + race + 'の記録の移り変わり') + '">' + g + body + xl + '</svg><div class="rtip">記録の点をタップすると、日付と大会が出ます</div>';
   }
   function bindCharts() {
+    on('[data-cax]', function () { S.cmpAxis = this.dataset.cax; render(); });
+    on('[data-cper]', function () { S.cmpPer = this.dataset.cper; render(); });
     view.querySelectorAll('.rchart .hit').forEach(function (c) {
       var show = function () { var tip = c.closest('svg').nextElementSibling; if (tip) tip.textContent = c.dataset.tip; };
       c.addEventListener('click', show); c.addEventListener('mouseenter', show);
@@ -6433,34 +6435,56 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   /** 何人かを並べて比べるグラフ（同じ種目。1人1色の線） */
   var CMP_COLORS = ['#2f6fd0', '#d0462f', '#2e9a5a', '#c08a12', '#8a4fc4', '#1a9aa8', '#c4407f', '#6b6b6b'];
   var OB_COLORS = ['#8a8f98', '#a7834f', '#7f8fb0', '#9a7a9a', '#6f9a8a'];
+  /** その記録のときの学年の位置（4年の4月＝3.0、4年の3月末≒4.0）。わからないときは null */
+  function gradeAt(r, name) {
+    var g = 0;
+    if (r.kind === 'OB') { var m = String(r.memo || '').match(/(\d)年/); g = m ? +m[1] : 0; }
+    else { var k = kidByName(name); g = k.grade ? k.grade - (dashFy(ST.today) - dashFy(r.date)) : 0; }
+    if (!g || g < 1 || g > 6) return null;
+    var mo = +r.date.slice(5, 7), dd = +r.date.slice(8, 10);
+    return g - 1 + (((mo + 8) % 12) + (dd - 1) / 31) / 12;
+  }
   function multiChart(names, key, race, kindOf, withOb) {
+    var axis = S.cmpAxis || 'grade', per = S.cmpPer || '', fyNow = dashFy(ST.today);
+    var inPer = function (r) { return !per || r.kind === 'OB' || dashFy(r.date) === fyNow - (per === 'fy1' ? 1 : 0); };
     var hb = higherBetter(race), lines = names.map(function (n, i) {
-      var pts = ST.results.filter(function (r) { return r.child === n && canon(r.race) === key && markValue(r.record) !== null && kindOf(r, n); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      var pts = ST.results.filter(function (r) { return r.child === n && canon(r.race) === key && markValue(r.record) !== null && kindOf(r, n) && inPer(r); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       return { n: n, c: CMP_COLORS[i % CMP_COLORS.length], pts: pts };
-    }).filter(function (l) { return l.pts.length; });
+    });
     if (withOb) {
       var obs = {}; ST.results.forEach(function (r) { if (r.kind === 'OB' && canon(r.race) === key && markValue(r.record) !== null && names.indexOf(r.child) < 0) (obs[r.child] = obs[r.child] || []).push(r); });
       Object.keys(obs).sort().forEach(function (n, i) { lines.push({ n: n, c: OB_COLORS[i % OB_COLORS.length], ob: true, pts: obs[n].sort(function (a, b) { return a.date < b.date ? -1 : 1; }) }); });
     }
-    if (!lines.length) return '';
-    var all = [].concat.apply([], lines.map(function (l) { return l.pts; })), vals = all.map(function (r) { return markValue(r.record); });
+    // 位置（学年の軸 or 日付の軸）
+    lines.forEach(function (l) { l.pts = l.pts.map(function (r) { return { r: r, x: axis === 'grade' ? gradeAt(r, l.n) : d(r.date).getTime() }; }).filter(function (p) { return p.x !== null; }); });
+    lines = lines.filter(function (l) { return l.pts.length; });
+    var ctl = '<div class="row" style="flex-wrap:wrap;gap:4px"><div class="tabs" role="group" aria-label="横の軸">' + [['grade', '学年でそろえる'], ['date', '日付']].map(function (x) { return '<button type="button" data-cax="' + x[0] + '" aria-pressed="' + (axis === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="tabs" role="group" aria-label="期間">' + [['', '全部'], ['fy', '今年度'], ['fy1', '去年度']].map(function (x) { return '<button type="button" data-cper="' + x[0] + '" aria-pressed="' + (per === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+    if (!lines.length) return '<div class="chart"><div class="lbl">' + esc(race) + ' を比べる</div>' + ctl + '<div class="sub">この期間の記録はありません。</div></div>';
+    var all = [].concat.apply([], lines.map(function (l) { return l.pts; })), vals = all.map(function (p) { return markValue(p.r.record); });
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pd = (hi - lo) * 0.12 || Math.max(0.1, hi * 0.02); lo -= pd; hi += pd;
-    var ds = all.map(function (r) { return d(r.date).getTime(); }), t0 = Math.min.apply(null, ds), t1 = Math.max.apply(null, ds);
+    var xs = all.map(function (p) { return p.x; }), t0 = Math.min.apply(null, xs), t1 = Math.max.apply(null, xs);
+    if (axis === 'grade') { t0 = Math.floor(t0); t1 = Math.max(t0 + 1, Math.ceil(t1)); }
     var W = 340, H = 200, L = 42, Rm = 12, T = 14, B = 26;
-    var X = function (r) { return L + (t1 > t0 ? (d(r.date).getTime() - t0) / (t1 - t0) : 0.5) * (W - L - Rm); };
+    var X = function (p) { return L + (t1 > t0 ? (p.x - t0) / (t1 - t0) : 0.5) * (W - L - Rm); };
     var Y = function (v) { var f = (v - lo) / (hi - lo); return T + (hb ? 1 - f : f) * (H - T - B); };
     var fmtV = function (v) { if (hb) return v.toFixed(2) + 'm'; return v >= 60 ? Math.floor(v / 60) + ':' + pad(Math.floor(v % 60)) : v.toFixed(2); };
     var g = [0, 0.5, 1].map(function (f) { var v = lo + f * (hi - lo), y = Y(v).toFixed(1); return '<line class="grid" x1="' + L + '" x2="' + (W - Rm) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (L - 4) + '" y="' + y + '" text-anchor="end" dominant-baseline="middle">' + fmtV(v) + '</text>'; }).join('');
+    var xl = '';
+    if (axis === 'grade') {
+      for (var gi = t0; gi <= t1; gi++) { var gx = X({ x: gi }).toFixed(1); g += '<line class="grid" x1="' + gx + '" x2="' + gx + '" y1="' + T + '" y2="' + (H - B) + '"/>'; }
+      for (var gj = t0; gj < t1; gj++) xl += '<text class="ax" x="' + X({ x: gj + 0.5 }).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (gj + 1) + '年</text>';
+    } else xl = '<text class="ax" x="' + L + '" y="' + (H - 6) + '">' + md(new Date(t0).toISOString().slice(0, 10)) + '</text><text class="ax" x="' + (W - Rm) + '" y="' + (H - 6) + '" text-anchor="end">' + md(new Date(t1).toISOString().slice(0, 10)) + '</text>';
     var body = lines.map(function (l) {
-      var path = l.pts.length > 1 ? '<path fill="none" stroke="' + l.c + '" stroke-width="' + (l.ob ? '1.6" stroke-dasharray="5 4' : '2.2') + '" d="' + l.pts.map(function (r, i) { return (i ? 'L' : 'M') + X(r).toFixed(1) + ' ' + Y(markValue(r.record)).toFixed(1); }).join(' ') + '"/>' : '';
-      return path + l.pts.map(function (r) { var x = X(r).toFixed(1), y = Y(markValue(r.record)).toFixed(1), tip = l.n + '：' + md(r.date) + ' ' + r.record + (isAided(r) ? '（追い風参考 ' + windTxt(r) + '）' : windTxt(r) ? '（風 ' + windTxt(r) + '）' : '') + ' ' + String(r.meet).replace(/^\d{4}-\d{2}-\d{2}\s*/, '') + (l.ob && /(\d)年/.test(r.memo || '') ? '・当時' + r.memo.match(/(\d)年/)[1] + '年' : '');
+      var path = l.pts.length > 1 ? '<path fill="none" stroke="' + l.c + '" stroke-width="' + (l.ob ? '1.6" stroke-dasharray="5 4' : '2.2') + '" d="' + l.pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p).toFixed(1) + ' ' + Y(markValue(p.r.record)).toFixed(1); }).join(' ') + '"/>' : '';
+      return path + l.pts.map(function (p) { var r = p.r, x = X(p).toFixed(1), y = Y(markValue(r.record)).toFixed(1), ga = gradeAt(r, l.n), tip = l.n + '：' + (r.date.slice(0, 4) + '/') + md(r.date) + (ga !== null ? '（' + (Math.floor(ga) + 1) + '年）' : '') + ' ' + r.record + (isAided(r) ? '（追い風参考 ' + windTxt(r) + '）' : windTxt(r) ? '（風 ' + windTxt(r) + '）' : '') + ' ' + String(r.meet).replace(/^\d{4}-\d{2}-\d{2}\s*/, '');
         return '<circle cx="' + x + '" cy="' + y + '" r="' + (l.ob ? 3 : 4) + '"' + (isAided(r) ? ' fill="var(--surface)" stroke="' + l.c + '" stroke-width="2"' : ' fill="' + l.c + '"') + '/><circle class="hit" cx="' + x + '" cy="' + y + '" r="12" data-tip="' + esc(tip) + '"><title>' + esc(tip) + '</title></circle>'; }).join('');
     }).join('');
-    var xl = '<text class="ax" x="' + L + '" y="' + (H - 6) + '">' + md(new Date(t0).toISOString().slice(0, 10)) + '</text><text class="ax" x="' + (W - Rm) + '" y="' + (H - 6) + '" text-anchor="end">' + md(new Date(t1).toISOString().slice(0, 10)) + '</text>';
     var legend = '<div class="legend" style="flex-wrap:wrap">' + lines.map(function (l) { return '<span><i style="' + (l.ob ? 'border-top:2px dashed ' + l.c + ';height:0' : 'background:' + l.c + ';height:4px') + ';display:inline-block;width:14px;border-radius:2px;vertical-align:middle"></i> ' + esc(l.n) + '（' + l.pts.length + '回）</span>'; }).join('') + '</div>' +
-      (lines.some(function (l) { return l.ob; }) ? '<div class="sub">点線はOB（参考）。点をタップすると当時の学年も出ます。</div>' : '') +
-      (lines.some(function (l) { return l.pts.some(isAided); }) ? '<div class="sub">白ぬきの点は追い風参考（追い風2.0より強い）。</div>' : '');
-    return '<div class="chart"><div class="lbl">' + esc(race) + ' を比べる<span class="sub">（' + (hb ? '上ほど遠く・高く' : '上ほど速い') + '）</span></div>' + legend +
+      (axis === 'grade' ? '<div class="sub">横は学年（4月〜3月）。いつの記録でも「その学年のとき」の位置に並びます。</div>' : '') +
+      (lines.some(function (l) { return l.ob; }) ? '<div class="sub">点線はOB（参考）。</div>' : '') +
+      (lines.some(function (l) { return l.pts.some(function (p) { return isAided(p.r); }); }) ? '<div class="sub">白ぬきの点は追い風参考（追い風2.0より強い）。</div>' : '');
+    return '<div class="chart"><div class="lbl">' + esc(race) + ' を比べる<span class="sub">（' + (hb ? '上ほど遠く・高く' : '上ほど速い') + '）</span></div>' + ctl + legend +
       '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(race) + 'の記録の比較">' + g + body + xl + '</svg><div class="rtip">点をタップすると、日付と大会が出ます</div></div>';
   }
   /** 記録を直す・消す（役員）：選んだ子のこの種目の記録を全部並べて、1件ずつ直す */

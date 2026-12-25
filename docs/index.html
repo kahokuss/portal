@@ -940,7 +940,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "6f051abc02";
+var BUILD = "a118048170";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "c5f6ce39a2";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -5287,7 +5287,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var kn = {}; kids.forEach(function (k) { kn[k.name] = k; });
     var all = ST.results.filter(function (r) { return kn[r.child] && (!D.kind || r.kind === D.kind) && markValue(r.record) !== null; });
     var first = all.reduce(function (m, r) { return !m || r.date < m ? r.date : m; }, '') || ST.today;
-    var from = P[2] ? addDays(ST.today, -(P[2] - 1)) : first, pFrom = P[2] ? addDays(from, -P[2]) : '0000', to = ST.today;
+    var from = P[2] ? addDays(ST.today, -(P[2] - 1)) : first, pFrom = P[2] ? addDays(from, -P[2]) : '0000', to = '9999-12-31';
     // 年度（4月〜3月）。前と比べるのは、その前の年度
     if (/^fy/.test(P[0])) { var fy = dashFy(ST.today) - (P[0] === 'fy1' ? 1 : 0); from = fy + '-04-01'; pFrom = (fy - 1) + '-04-01'; to = P[0] === 'fy1' ? (fy + 1) + '-03-31' : ST.today; }
     var marked = markPBs(all);
@@ -5318,7 +5318,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var order = Object.keys(races).sort(function (a, b) { return races[b].n - races[a].n; });
     if (!order.length) { view.innerHTML = h + '<section class="card"><div class="sub">この条件の記録はまだありません。期間や種類を変えてみてください。</div></section>'; bindDash(D); return; }
     if (!D.race || !races[D.race]) D.race = order[0];
-    var months = monthsBetween(from, to);
+    var months = monthsBetween(from, /^fy/.test(P[0]) ? to : ST.today);
     h += '<div class="dgrid">';
     h += '<section class="card c7"><h2>月ごとの記録<small>' + inP.length + '件</small></h2>' + dashMonthChart(months, inP) + '</section>';
     h += '<section class="card c5"><h2>種目ごと<small>押すと下が切りかわります</small></h2><div class="tbl-wrap"><table class="dtbl"><thead><tr><th>種目</th><th class="num">記録</th><th class="num">人数</th><th class="num">ベスト更新</th><th>いちばん</th></tr></thead><tbody>' + order.map(function (c) {

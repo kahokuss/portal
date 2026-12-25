@@ -1458,6 +1458,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       add(2, '会長', '日本陸連の団体・選手登録（5・6年生）', 'JAAF START で登録。基本情報（代表者）を今の会長に変える', { admin: 'menu' });
       add(2, '会長', 'NANS21V の選手登録（全部員）', '新年度の全部員を登録', { admin: 'roster' });
       add(2, '会長', 'アスリートビブスの登録・管理', '鳥取陸連の担当の先生へメール', { admin: 'menu' });
+      var six = (ST.kids || []).filter(function (k) { return k.grade === 6; });
+      if (six.length) add(2, '会長', '6年生の卒業（' + six.length + '人）', '名簿の「🎓 卒業・退部」で。記録は名前をイニシャルにして「歴代（OBも）」に残ります', { admin: 'roster' });
     }
     if (mm === 4) add(2, '会長', '総会資料・入部届の管理', '総会資料をまとめ、入部届を名簿に入れる（会計の予算・決算と合わせる）', { admin: 'roster' });
     if (mm === 3 || mm === 4) add(2, 'お金', '総会資料：予算・決算をつくる', '部費予算と執行の状況から', { admin: 'budget' });
@@ -2883,7 +2885,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       var best = {}; (ST.results || []).forEach(function (r) { if (r.kind === '練習' || normName(r.child) !== normName(k.name) || !r.record) return; var c = canon(r.race); if (!best[c] || isBetter(r.race, r.record, best[c].record)) best[c] = r; });
       var bl = Object.keys(best).map(function (c) { return esc(best[c].race) + ' <b>' + esc(best[c].record) + '</b>'; });
       return '<div class="between"><span><b>' + esc(k.name) + '</b> <span class="sub">' + (k.grade ? k.grade + '年' : '学年？') + (k.sex ? '・' + k.sex : '') + '</span>' + (k.free ? ' <span class="pill p-warn">保護者まだ</span>' : '') +
-        '<span class="sub" style="display:block">🏅 ' + (bl.length ? bl.join('・') : '記録なし') + '</span></span>' + (k.free ? '<button class="btn small ghost" data-rosdel="' + esc(k.name) + '" type="button">外す</button>' : '') + '</div>';
+        '<span class="sub" style="display:block">🏅 ' + (bl.length ? bl.join('・') : '記録なし') + '</span></span>' + '<span class="row nowrap">' + (k.free ? '<button class="btn small ghost" data-rosdel="' + esc(k.name) + '" type="button">外す</button>' : '') + '<button class="btn small ghost" data-grad="' + esc(k.name) + '" data-grade="' + (k.grade || '') + '" type="button">🎓 卒業・退部</button></span>' + '</div>';
     }).join('') + '</div>' : '<div class="sub">まだだれもいません。</div>') + '<div class="hint">保護者が登録した子の学年・男女は、上に同じ名前で書いて入れると直せます。</div></section>';
     view.innerHTML = h;
     bindBack();
@@ -2891,6 +2893,16 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     on('#rosX', function () { R.preview = null; render(); });
     on('#rosSave', function () { call('saveRoster', { rows: R.preview }, function (st) { if (st.message) { R.preview = null; R.text = ''; } }); });
     on('[data-rosdel]', function () { if (confirm(this.dataset.rosdel + 'を名簿から外しますか？')) call('removeRoster', { name: this.dataset.rosdel }); });
+    // 卒業・退部：記録はイニシャル（OB）で残して、名簿から外す
+    on('[data-grad]', function () {
+      var name = this.dataset.grad, six = this.dataset.grade === '6';
+      var kind = six ? '卒業' : (confirm(name + 'は6年生ではありません。退部にしますか？（キャンセルで中止）') ? '退部' : '');
+      if (!kind) return;
+      var ini = prompt(name + 'を' + kind + 'にします。\n記録は名前をイニシャルにして「歴代（OBも）」に残ります。\n\nイニシャル（名字・名前の頭文字。例：Y.R.）', '');
+      if (ini === null) return;
+      if (!confirm(name + 'を' + kind + 'にして、名簿から外します。よいですか？（もとに戻せません）')) return;
+      call('graduateKid', { name: name, initials: ini, kind: kind });
+    });
   }
   function adminAbsences() {
     var list = ST.absences.slice(), h = backBtn() + toastHtml(), date = '';

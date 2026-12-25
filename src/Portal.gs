@@ -165,6 +165,7 @@ const API_ACTIONS = {
   setRole: { admin: true, run: setRoleAction_ },
   saveRoster: { admin: true, run: saveRosterAction_ },
   removeRoster: { admin: true, run: removeRosterAction_ },
+  graduateKid: { admin: true, run: graduateKidAction_ },
   becomeOwner: { run: becomeOwnerAction_ },
   setOwner: { admin: true, run: setOwnerAction_ },
   adminCode: { admin: true, raw: true, run: adminCodeAction_ },

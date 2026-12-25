@@ -1536,6 +1536,30 @@ function removeRosterAction_(ctx, p) {
   return p.name + 'を名簿から外しました';
 }
 
+/**
+ * 卒業・退部（役員）：その子の記録を OB の記録（名前はイニシャル）にして、名簿から外す。
+ * 公式の記録は区分「OB」になり、記録表の「歴代（OBも）」で見られる。練習の記録は残すが、もう表には出ない。
+ * 例：「OB Y.R.（2026年度卒）」「OB Y.R.（元部員）」
+ */
+function graduateKidAction_(ctx, p) {
+  const ini = String(p.initials || '').toUpperCase().replace(/[\s　．。]/g, '.').replace(/\.+/g, '.').replace(/^([A-Z])\.?([A-Z])\.?$/, '$1.$2.');
+  if (!/^[A-Z]\.[A-Z]\.$/.test(ini)) throw new Error('イニシャルは「Y.R.」のように、名字・名前の頭文字（ローマ字）で入れてください。');
+  const t = new Date(now_().slice(0, 10)), fy = t.getMonth() + 1 >= 4 ? t.getFullYear() : t.getFullYear() - 1;
+  const label = 'OB ' + ini + (p.kind === '退部' ? '（元部員）' : '（' + (Number(p.fy) || fy) + '年度卒）');
+  let n = 0;
+  withLock_(() => {
+    const row = readRows_(SHEETS.CHILDREN).find((r) => r['名前'] && sameKidName_(r['名前'], p.name));
+    if (!row) throw new Error('見つかりません。');
+    readRows_(SHEETS.RESULTS).forEach((r) => {
+      if (!sameKidName_(r['子ども'], row['名前'])) return;
+      r['子ども'] = label; if (r['区分'] !== '練習') r['区分'] = 'OB';
+      updateRow_(SHEETS.RESULTS, r); n++;
+    });
+    clearRow_(SHEETS.CHILDREN, row);
+  });
+  return String(p.name).trim() + 'を' + (p.kind === '退部' ? '退部' : '卒業') + 'にしました（記録' + n + '件は「' + label + '」として残ります）';
+}
+
 /** 2重に入った記録（同じ子・種目・記録・大会名・区分）を、1つだけ残して消す（役員） */
 function removeDuplicateRecordsAction_(ctx) {
   let n = 0;

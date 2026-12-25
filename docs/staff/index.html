@@ -938,7 +938,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "7abf9d90f0";
+var BUILD = "ddc96c004e";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "c5f6ce39a2";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -7091,7 +7091,10 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
           var c = (R.cmp || []).filter(function (n) { return rows.some(function (x) { return x.k.name === n; }); });
           if (!c.length) return '<div class="hint">名前を押すと、その子の記録の移り変わりがグラフで出ます。<b>何人でも選べて、選んだ子の線を重ねて比べられます。</b></div>';
           var kindOf = function (r, n) { return ALL ? (/^OB /.test(n) ? r.kind === 'OB' : r.kind === '公式') : r.kind === R.kind; };
-          return (isRelayKey(R.race) ? '<div class="hint">リレー（区間）は、区間の長さがちがうことがあるので、グラフにしていません。</div>' : multiChart(c, R.race, names[R.race], kindOf)) +
+          // 1人：公式と練習を重ねたその子のグラフ。2人から：選んだ子の線を重ねて比べる
+          var one = c.length === 1 && !/^OB /.test(c[0]) ? recordChart(c[0], R.race, names[R.race]) || '<div class="sub">' + esc(c[0]) + 'さんは、記録が2つ以上になるとグラフが出ます。</div>' : '';
+          return (isRelayKey(R.race) ? '<div class="hint">リレー（区間）は、区間の長さがちがうことがあるので、グラフにしていません。</div>' : one || multiChart(c, R.race, names[R.race], kindOf)) +
+            (c.length === 1 ? '<div class="hint">ほかの子の名前も押すと、線を重ねて比べられます。</div>' : '') +
             '<div class="row"><span class="sub">' + c.length + '人を選んでいます</span><button class="link" type="button" data-cmpclear>選ぶのをやめる</button></div>';
         })() +
         '<button class="btn small ghost" type="button" id="recCopy" style="justify-self:start">表計算に貼れる形でコピー</button>' + (function () {

@@ -497,7 +497,7 @@ function saveResultAction_(ctx, p) {
 }
 
 /**
- * 記録を直す（役員だけ）。取り込んだ過去の記録など、大会に結びつかない記録も直せる。
+ * 記録を直す（役員、または自分の子の記録なら保護者も）。取り込んだ過去の記録など、大会に結びつかない記録も直せる。
  * 名前・種目・記録・日付・大会・風速・区分（公式／練習）。風速はメモの「風 +1.2」を書きかえる
  */
 function editRecordAction_(ctx, p) {
@@ -514,6 +514,9 @@ function editRecordAction_(ctx, p) {
     const row = readRows_(SHEETS.RESULTS).find((r) => r.id && r.id === p.id);
     if (!row) throw new Error('記録が見つかりません。');
     const child = String(p.child || row['子ども']).trim();
+    // 保護者は、自分の子の記録だけ直せる（名前を別の子に変えるのは役員だけ）
+    if (!ctx.admin && !childrenOf_(ctx.userId).some((c) => c.name === row['子ども'])) throw new Error('この記録は直せません（自分の子の記録だけ直せます）。');
+    if (!ctx.admin && child !== row['子ども']) throw new Error('名前を変えるのは役員だけです。');
     if (child !== row['子ども'] && !activeChildren_().some((c) => c.name === child)) throw new Error('名簿にない名前です。');
     let memo = String(row['メモ'] || '').split('・').filter((x) => x && !/^風\s*[+-]?\d/.test(x));
     if (w) memo.push('風 ' + (/^[+-]/.test(w) ? w : '+' + w));

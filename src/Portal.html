@@ -1936,6 +1936,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     });
     on('#noteWrong', function () { flashTo('secCmt'); var t = document.querySelector('#cmtForm textarea, #cmtForm input'); if (t) t.focus(); });
     on('#editRace', function () { S.draft = draftFrom(e); S.filled = {}; S.tab = 'admin'; S.admin = 'race'; S.toast = ''; render(); window.scrollTo(0, 0); });
+    on('[data-annc]', function () { var on1 = this.dataset.annc === '1'; if (!on1 && !confirm('「部内への案内」を、まだにもどしますか？')) return; call('setTask', { key: e.key, kind: '部内案内', target: '', memo: on1 ? md(ST.today) + ' ' + nowHM().replace(/^0/, '') + ' 案内' : '', done: on1 }); });
     on('[data-fixrace]', function () { S.draft = draftFrom(e); S.filled = {}; S.tab = 'admin'; S.admin = 'race'; S.toast = ''; render(); window.scrollTo(0, 0); });
     on('#raceDelGo', function () { S.draft = draftFrom(e); S.filled = {}; S.tab = 'admin'; S.admin = 'race'; S.toast = ''; render(); setTimeout(function () { flashTo('raceDelCard'); }, 30); });
     on('[data-type]', function () { call('setEventType', { key: e.key, type: this.dataset.type }); });
@@ -3372,7 +3373,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   function canon(r) {
     r = toHalf(r || '').toLowerCase().replace(/\s/g, '').replace(/[×x]/g, 'x').replace(/\(.*?\)/g, '');
     // リレーは「リレー」＋距離（4x100m）・クロカン で分ける（クロカンリレーと4×100mRは別の種目）。ただの「リレー」はどのリレーにも合う
-    if (/リレー|\dx\d+m/.test(r)) return 'リレー' + ((r.match(/\dx\d+m/) || [''])[0]) + (/クロカン/.test(r) ? 'クロカン' : '');
+    if (/リレー|\dx\d+m/.test(r)) return 'リレー' + ((r.match(/\dx\d+m/) || [''])[0]) + (/クロカン/.test(r) ? 'クロカン' + ((r.match(/\d+(?:\.\d+)?k?m/) || [''])[0]) : '');
     return r.replace('走り幅跳び', '走幅跳').replace('走り高跳び', '走高跳').replace(/幅跳び?$/, '幅跳').replace(/高跳び?$/, '高跳')
       .replace(/ジャベ(?:リック)?ボール(?:投げ?|スロー)|ボール(?:投げ?|スロー)|ジャベリックスロー|ジャベ$/, 'ボール投').replace(/ハードル/, 'h').replace(/^小学|^[1-6・.]+年|男子|女子|混合/g, '');
   }
@@ -4654,8 +4655,11 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var st = raceStatus(e), det = e.detail || {}, applied = STEPS.indexOf(st) >= STEPS.indexOf('申込済み');
     var tdone = function (k) { return !!(taskOf(e.key, k, '') || {}).done; };
     var rows = [];
-    rows.push({ t: '大会の案内', done: !!e.detail, sub: e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ（「案内を直す」から入れられます）' });
+    rows.push({ t: '大会の情報を入れる', done: !!e.detail, sub: e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ（「大会の内容を直す」から入れられます）' });
     rows.push({ t: '参加費（1人・1種目）の案内', done: !!(det.feeSet || det.fee), sub: det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）' });
+    // 部内への案内（LINEグループなどで知らせた）は、役員が「案内した」を押して済にする
+    var annc = taskOf(e.key, '部内案内', ''), can = canManage(e.key) || ST.me.admin;
+    rows.push({ t: '部内への案内', done: !!(annc && annc.done), sub: annc && annc.done ? esc(annc.memo || '') + (can ? ' <button class="link" type="button" data-annc="0">取り消す</button>' : '') : 'まだ' + (can ? '（LINEグループなどで知らせたら押す） <button class="btn small" type="button" data-annc="1">📣 案内した</button>' : '') });
     if (det.deadline) rows.push({ t: 'クラブ内の回答', done: ST.today > det.deadline, sub: md(det.deadline) + 'まで' + (ST.today <= det.deadline ? '（' + untilText(det.deadline) + '）' : '（締め切りました）'), go: 'エントリー' });
     rows.push({ t: '主催への申込' + (det.applyHow ? '（' + esc(det.applyHow) + '）' : ''), done: applied, sub: det.applyBy ? '期限 ' + md(det.applyBy) : '', dl: 'エントリー控え', go: '手続き|エントリー' });
     if (det.fee) { var fsh = taskOf(e.key, '参加費の受け渡し', ''); rows.push({ t: '大会当番に渡す（会計係）', done: !!(fsh && fsh.done), sub: fsh && fsh.done ? esc(fsh.memo || '') : '大会当番：' + (dutyText(e.key) ? esc(dutyText(e.key)) : 'まだ'), go: '手続き' }); }
@@ -4686,7 +4690,8 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
         return (k === nowIdx ? nowLine : '') + '<div class="srow ' + cls + '"><span class="snum">' + (r.done ? '✓' : k + 1) + '</span><span class="smain"><span class="shd"><b' + (goA ? ' class="sgo" role="button" tabindex="0"' + goA : '') + '>' + r.t + (goA ? ' ›' : '') + '</b>' + (r.done ? '<span class="pill p-ok">済</span>' : k === now ? '<span class="pill p-race">いまここ</span>' : '') + '</span>' +
           (r.sub ? '<span class="sub">' + r.sub + '</span>' : '') + (r.dl ? dlChip(e, r.dl, r.done) : '') + '</span></div>';
       }).join('') + (nowIdx === rows.length ? nowLine : '') + '</div>' + (det.organizer ? '<div class="sub">主催：' + esc(det.organizer) + '</div>' : '');
-    if (ST.me.admin && !LITE) h += '<div class="row"><button class="btn small ghost" type="button" data-fixrace="' + e.key + '">✎ 大会の日付・期限・参加費を直す</button></div>';
+    if (ST.me.admin && !LITE) h += '<div class="row"><button class="btn small" type="button" data-fixrace="' + e.key + '">✎ 大会の内容を直す</button><span class="sub">名前・日付・会場・期限・参加費・持ち物・要項など</span></div>';
+    else if (ST.me.admin && LITE) h += '<div class="row"><a class="btn small" href="staff/?ev=' + encodeURIComponent(e.key) + '">✎ 大会の内容を直す（役員ページ）</a><span class="sub">名前・日付・会場・期限・参加費・持ち物・要項など</span></div>';
     if (!det.applyBy && !det.organizer && ST.me.admin) h += '<div class="hint">「案内を直す」で、主催者の申込期限・支払期限・受付・要項のリンクも入れられます。</div>';
     return h + '</section>';
   }
@@ -5904,7 +5909,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var cmp = D.cmp || 'grade';
     h += '<section class="card c6" id="dTrend"><h2>' + esc(rname) + ' の推移<small>月ごとの平均</small></h2><div class="tabs" role="group" aria-label="比べる">' + [['team', 'チーム全体'], ['grade', '学年ごと'], ['sex', '男女ごと']].map(function (x) { return '<button type="button" data-dcmp="' + x[0] + '" aria-pressed="' + (cmp === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       dashTrendChart(rname, months, rAll.filter(function (r) { return r.date >= from; }), D.kid, cmp) +
-      (D.kid ? recordChart(D.kid, race, rname, true).replace('<div class="rtip">記録の点をタップすると、日付と大会が出ます</div>', '<div class="rtip">' + esc(D.kid) + 'のすべての記録。点に合わせると日付と大会が出ます</div>') : '') + '</section>';
+      (D.kid ? recordChart(D.kid, race, rname, true).replace('<div class="rtip">記録の点をタップすると、日付と大会が出ます（大会のページにも行けます）</div>', '<div class="rtip">' + esc(D.kid) + 'のすべての記録。点に合わせると日付と大会が出ます</div>') : '') + '</section>';
     h += dashCompareCard(kids, race, rname, D.kind);
     if (D.kid) h += '<section class="card c12"><h2>' + esc(D.kid) + ' の記録の変化<small>期間で比べる（全種目）</small></h2>' + compareCard(D.kid) + '</section>';
     h += '<section class="card c12"><h2>' + esc(rname) + ' 学年・男女ごとの平均<small>この期間の一人ひとりのベストの平均</small></h2>' + avgTable(rname, rAll, from, D.kid) + '</section>';
@@ -6356,7 +6361,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
       return path + s.pts.map(function (r) {
         var x = X(r).toFixed(1), y = Y(markValue(r.record)).toFixed(1), isB = r === s.best, tip = md(r.date) + ' ' + r.meet.replace(/^\d{4}-\d{2}-\d{2}\s*/, '') + '（' + r.kind + '）：' + r.record + (r.round ? ' ' + r.round : '') + (isB ? ' ★' + pbText(r) : '');
         if (isAided(r)) tip += '（追い風参考 ' + windTxt(r) + '）'; else if (windTxt(r)) tip += '（風 ' + windTxt(r) + '）';
-        return '<circle class="pt' + cls + (isAided(r) ? ' aid' : '') + '" cx="' + x + '" cy="' + y + '" r="' + (isB ? 6 : 4.5) + '"/><circle class="hit" cx="' + x + '" cy="' + y + '" r="14" data-tip="' + esc(tip) + '"><title>' + esc(tip) + '</title></circle>' +
+        return '<circle class="pt' + cls + (isAided(r) ? ' aid' : '') + '" cx="' + x + '" cy="' + y + '" r="' + (isB ? 6 : 4.5) + '"/><circle class="hit" cx="' + x + '" cy="' + y + '" r="14" data-tip="' + esc(tip) + '" data-ev="' + esc((meetEvent(r) || {}).key || '') + '"><title>' + esc(tip) + '</title></circle>' +
           (isB ? '<text class="lb" x="' + x + '" y="' + (+y - 10) + '" text-anchor="' + (+x > W - 60 ? 'end' : +x < L + 30 ? 'start' : 'middle') + '">★' + esc(r.record) + '</text>' : '');
       }).join('');
     }).join('');
@@ -6374,13 +6379,19 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var xl = '<text class="ax" x="' + L + '" y="' + (H - 6) + '">' + md(all[0].date) + '</text><text class="ax" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + md(all[all.length - 1].date) + '</text>';
     var legend = series.length > 1 || refs.length ? '<div class="legend" style="flex-wrap:wrap">' + (series.length > 1 ? '<span><i class="k"></i>公式（大会）</span><span><i class="k pr"></i>練習</span>' : '') + refs.map(function (x) { return '<span><i class="k ' + x.cls + '"></i>' + esc(x.label) + '</span>'; }).join('') + '</div>' : '';
     return '<div class="lbl">' + esc(race) + '<span class="sub">（' + (hb ? '上ほど遠く・高く' : '上ほど速い') + (series.length === 1 ? '・' + series[0].kind : '') + '・★がベスト）</span></div>' + legend +
-      '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(child + 'の' + race + 'の記録の移り変わり') + '">' + g + body + xl + '</svg><div class="rtip">記録の点をタップすると、日付と大会が出ます</div>';
+      '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(child + 'の' + race + 'の記録の移り変わり') + '">' + g + body + xl + '</svg><div class="rtip">記録の点をタップすると、日付と大会が出ます（大会のページにも行けます）</div>';
   }
   function bindCharts() {
+    bindRecEdit();
     on('[data-cax]', function () { S.cmpAxis = this.dataset.cax; render(); });
     on('[data-cper]', function () { S.cmpPer = this.dataset.cper; render(); });
     view.querySelectorAll('.rchart .hit').forEach(function (c) {
-      var show = function () { var tip = c.closest('svg').nextElementSibling; if (tip) tip.textContent = c.dataset.tip; };
+      var show = function () {
+        var tip = c.closest('svg').nextElementSibling; if (!tip) return;
+        tip.textContent = c.dataset.tip;
+        var k = c.dataset.ev, e = k && evByKey(k);
+        if (e) { var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'link'; bt.textContent = '📅 ' + e.title + '（' + md(e.date) + '）のページへ ›'; bt.addEventListener('click', function () { S.tab = 'events'; S.event = k; S.etab = '概要'; S.toast = ''; render(); window.scrollTo(0, 0); }); tip.appendChild(document.createElement('br')); tip.appendChild(bt); }
+      };
       c.addEventListener('click', show); c.addEventListener('mouseenter', show);
     });
   }
@@ -6478,24 +6489,25 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var body = lines.map(function (l) {
       var path = l.pts.length > 1 ? '<path fill="none" stroke="' + l.c + '" stroke-width="' + (l.ob ? '1.6" stroke-dasharray="5 4' : '2.2') + '" d="' + l.pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p).toFixed(1) + ' ' + Y(markValue(p.r.record)).toFixed(1); }).join(' ') + '"/>' : '';
       return path + l.pts.map(function (p) { var r = p.r, x = X(p).toFixed(1), y = Y(markValue(r.record)).toFixed(1), ga = gradeAt(r, l.n), tip = l.n + '：' + (r.date.slice(0, 4) + '/') + md(r.date) + (ga !== null ? '（' + (Math.floor(ga) + 1) + '年）' : '') + ' ' + r.record + (isAided(r) ? '（追い風参考 ' + windTxt(r) + '）' : windTxt(r) ? '（風 ' + windTxt(r) + '）' : '') + ' ' + String(r.meet).replace(/^\d{4}-\d{2}-\d{2}\s*/, '');
-        return '<circle cx="' + x + '" cy="' + y + '" r="' + (l.ob ? 3 : 4) + '"' + (isAided(r) ? ' fill="var(--surface)" stroke="' + l.c + '" stroke-width="2"' : ' fill="' + l.c + '"') + '/><circle class="hit" cx="' + x + '" cy="' + y + '" r="12" data-tip="' + esc(tip) + '"><title>' + esc(tip) + '</title></circle>'; }).join('');
+        return '<circle cx="' + x + '" cy="' + y + '" r="' + (l.ob ? 3 : 4) + '"' + (isAided(r) ? ' fill="var(--surface)" stroke="' + l.c + '" stroke-width="2"' : ' fill="' + l.c + '"') + '/><circle class="hit" cx="' + x + '" cy="' + y + '" r="12" data-tip="' + esc(tip) + '" data-ev="' + esc((meetEvent(r) || {}).key || '') + '"><title>' + esc(tip) + '</title></circle>'; }).join('');
     }).join('');
     var legend = '<div class="legend" style="flex-wrap:wrap">' + lines.map(function (l) { return '<span><i style="' + (l.ob ? 'border-top:2px dashed ' + l.c + ';height:0' : 'background:' + l.c + ';height:4px') + ';display:inline-block;width:14px;border-radius:2px;vertical-align:middle"></i> ' + esc(l.n) + '（' + l.pts.length + '回）</span>'; }).join('') + '</div>' +
       (axis === 'grade' ? '<div class="sub">横は学年（4月〜3月）。いつの記録でも「その学年のとき」の位置に並びます。</div>' : '') +
       (lines.some(function (l) { return l.ob; }) ? '<div class="sub">点線はOB（参考）。</div>' : '') +
       (lines.some(function (l) { return l.pts.some(function (p) { return isAided(p.r); }); }) ? '<div class="sub">白ぬきの点は追い風参考（追い風2.0より強い）。</div>' : '');
     return '<div class="chart"><div class="lbl">' + esc(race) + ' を比べる<span class="sub">（' + (hb ? '上ほど遠く・高く' : '上ほど速い') + '）</span></div>' + ctl + legend +
-      '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(race) + 'の記録の比較">' + g + body + xl + '</svg><div class="rtip">点をタップすると、日付と大会が出ます</div></div>';
+      '<svg class="rchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(race) + 'の記録の比較">' + g + body + xl + '</svg><div class="rtip">点をタップすると、日付と大会が出ます（大会のページにも行けます）</div></div>';
   }
   /** 記録を直す・消す（役員）：選んだ子のこの種目の記録を全部並べて、1件ずつ直す */
   function recEditHtml(names, R) {
-    var list = ST.results.filter(function (r) { return names.indexOf(r.child) >= 0 && canon(r.race) === R.race && r.id; }).sort(function (a, b) { return a.child < b.child ? -1 : a.child > b.child ? 1 : a.date < b.date ? 1 : -1; });
+    R = R || {};
+    var list = ST.results.filter(function (r) { return names.indexOf(r.child) >= 0 && canon(r.race) === R.race && r.id && canEditRec(r); }).sort(function (a, b) { return a.child < b.child ? -1 : a.child > b.child ? 1 : a.date < b.date ? 1 : -1; });
     if (!list.length) return '';
     var meetOf = function (r) { return String(r.meet || '').replace(/^\d{4}-\d{2}-\d{2}\s*/, ''); };
-    return '<details class="hint"' + (R.edit || R.editOpen ? ' open' : '') + ' id="recEdit"><summary>✏️ この記録を直す・消す（' + list.length + '件）</summary><div class="list">' + list.map(function (r) {
-      if (R.edit === r.id) {
+    return '<details class="hint recEdit"' + (list.some(function (r) { return r.id === S.recEdit; }) || S.recOpen === R.race ? ' open' : '') + ' data-k="' + esc(R.race) + '"><summary>✏️ この記録を直す・消す（' + list.length + '件）</summary><div class="list">' + list.map(function (r) {
+      if (S.recEdit === r.id) {
         return '<form class="card" data-recform="' + esc(r.id) + '" style="gap:6px">' +
-          '<label>名前<input name="child" value="' + esc(r.child) + '"' + (r.kind === 'OB' ? ' readonly' : ' list="recKids"') + '></label>' +
+          '<label>名前<input name="child" value="' + esc(r.child) + '"' + (r.kind === 'OB' || !ST.me.admin ? ' readonly' : ' list="recKids"') + '></label>' +
           '<div class="row"><label>種目<input name="race" value="' + esc(r.race) + '" style="width:8em"></label><label>記録<input name="record" value="' + esc(r.record) + '" style="width:6em" inputmode="decimal"></label><label>風速<input name="wind" value="' + esc(windOf(r) === null ? '' : windTxt(r) || String(windOf(r))) + '" placeholder="+1.2" style="width:5em"></label></div>' +
           '<div class="row"><label>日付<input name="date" type="date" value="' + esc(r.date) + '"></label>' + (r.kind === 'OB' ? '' : '<label>区分<select name="kind"><option' + (r.kind === '公式' ? ' selected' : '') + '>公式</option><option' + (r.kind === '練習' ? ' selected' : '') + '>練習</option></select></label>') + '</div>' +
           '<label>大会<input name="meet" value="' + esc(meetOf(r)) + '"></label>' +
@@ -6503,17 +6515,46 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
           '<div class="row"><button class="btn small" type="submit">直す</button><button class="btn small ghost" type="button" data-recx>やめる</button><button class="btn small ghost danger" type="button" data-rdel2="' + esc(r.id) + '">この記録を消す</button></div></form>';
       }
       return '<div class="between"><span>' + (names.length > 1 ? esc(r.child) + '　' : '') + md(r.date) + '　<b>' + esc(r.record) + '</b>' + (windTxt(r) ? ' <span class="sub">風 ' + windTxt(r) + '</span>' : '') + (isAided(r) ? ' <span class="pill p-gray">追参</span>' : '') + (r.kind === '練習' ? ' <span class="pill p-gray">練習</span>' : '') +
-        '<span class="sub" style="display:block">' + esc(meetOf(r)) + '</span></span><button class="btn small ghost" type="button" data-recedit="' + esc(r.id) + '">直す</button></div>';
-    }).join('') + '</div><div class="sub">取り込みのまちがい（日付・大会・種目のずれ、別の子の記録など）はここで直せます。</div></details>';
+        '<span class="sub" style="display:block">' + meetLink(r) + '</span></span><button class="btn small ghost" type="button" data-recedit="' + esc(r.id) + '">直す</button></div>';
+    }).join('') + '</div><div class="sub">取り込みのまちがい（日付・大会・種目のずれ、リレーの区間の距離など）はここで直せます。'+(ST.me.admin ? '' : '自分の子の記録だけ直せます。')+'</div></details>';
   }
-  function isRelayKey(k) { return String(k).indexOf('リレー') === 0; }
+  function canEditRec(r) { return ST.me.admin || (r.kind !== 'OB' && myNames().indexOf(r.child) >= 0); }
+  /** 記録の大会のページ：同じ大会（回や年がちがっても名前が同じ）。同じ日があればそれ、なければいちばん近い日 */
+  function evNorm(t) { return toHalf(String(t || '')).replace(/^\d{4}-\d{2}-\d{2}\s*/, '').replace(/兼.*$/, '').replace(/第\s*\d+\s*回|20\d\d|R\d+|令和\d+年?度?/g, '').replace(/[\s・･()（）「」]/g, ''); }
+  function meetEvent(r) {
+    if (r.key && evByKey(r.key)) return evByKey(r.key);
+    var n = evNorm(r.meet), evs = (ST.events || []).filter(isRace), t = d(r.date).getTime();
+    var hit = evs.filter(function (e) { var m = evNorm(e.title); return n.length >= 3 && m.length >= 3 && (m.indexOf(n) >= 0 || n.indexOf(m) >= 0); });
+    if (!hit.length) hit = evs.filter(function (e) { return e.date === r.date; });
+    hit.sort(function (a, b) { return Math.abs(d(a.date).getTime() - t) - Math.abs(d(b.date).getTime() - t); });
+    return hit[0] || null;
+  }
+  function meetLink(r) {
+    var m = esc(String(r.meet || '').replace(/^\d{4}-\d{2}-\d{2}\s*/, '')), e = meetEvent(r);
+    return e ? '<button class="link" type="button" data-goev="' + esc(e.key) + '" title="' + esc(e.title + '（' + md(e.date) + '）') + '">' + m + ' ›</button>' : m;
+  }
+  function bindRecEdit() {
+    on('[data-goev]', function (ev) { ev.stopPropagation(); S.tab = 'events'; S.event = this.dataset.goev; S.etab = '概要'; S.toast = ''; render(); window.scrollTo(0, 0); });
+    view.querySelectorAll('.recEdit').forEach(function (rde) { rde.addEventListener('toggle', function () { S.recOpen = rde.open ? rde.dataset.k : S.recOpen === rde.dataset.k ? '' : S.recOpen; }); });
+    on('[data-recedit]', function () { S.recEdit = this.dataset.recedit; render(); var f = view.querySelector('[data-recform]'); if (f) f.scrollIntoView({ block: 'center' }); });
+    on('[data-recx]', function () { S.recEdit = ''; render(); });
+    on('[data-rdel2]', function () { if (confirm('この記録を消しますか？（もとに戻せません）')) { var id = this.dataset.rdel2; S.recEdit = ''; call('deleteResult', { id: id }); } });
+    view.querySelectorAll('[data-recform]').forEach(function (f) {
+      f.addEventListener('submit', function (ev) {
+        ev.preventDefault(); var v = function (n) { var x = f.elements[n]; return x ? x.value : undefined; };
+        var id = f.dataset.recform; S.recEdit = '';
+        call('editRecord', { id: id, child: v('child'), race: v('race'), record: v('record'), wind: v('wind'), date: v('date'), meet: v('meet'), kind: v('kind') });
+      });
+    });
+  }
+  function isRelayKey(k) { return String(k).indexOf('リレー') === 0 && !/\d/.test(k); }
   /** その子・その種目の記録を全部（新しい順） */
   function allRecsHtml(child, key) {
     var list = ST.results.filter(function (r) { return r.child === child && canon(r.race) === key && r.record; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     var b = bests(child, '公式')[key];
     return '<details class="hint"><summary>' + esc(list[0] ? list[0].race : key) + ' の記録をぜんぶ見る（' + list.length + '回）</summary><div class="tbl-wrap"><table><tbody>' + list.map(function (r) {
-      return '<tr><td class="nw">' + md(r.date) + '</td><td><b>' + esc(r.record) + '</b>' + (r === b ? ' ★' : '') + (r.kind === '練習' ? ' <span class="pill p-gray">練習</span>' : '') + (isAided(r) ? ' <span class="pill p-gray">追参</span>' : '') + (windTxt(r) ? '<div class="sub nw">風 ' + windTxt(r) + '</div>' : '') + '</td><td class="wrap sub">' + esc(String(r.meet).replace(/^\d{4}-\d{2}-\d{2}\s*/, '')) + '</td></tr>';
-    }).join('') + '</tbody></table></div></details>';
+      return '<tr><td class="nw">' + md(r.date) + '</td><td><b>' + esc(r.record) + '</b>' + (r === b ? ' ★' : '') + (r.kind === '練習' ? ' <span class="pill p-gray">練習</span>' : '') + (isAided(r) ? ' <span class="pill p-gray">追参</span>' : '') + (windTxt(r) ? '<div class="sub nw">風 ' + windTxt(r) + '</div>' : '') + '</td><td class="wrap sub">' + meetLink(r) + '</td></tr>';
+    }).join('') + '</tbody></table></div></details>' + recEditHtml([child], { race: key });
   }
   function recordsCard() {
     if (!ST.me.children.length) return '';
@@ -7170,7 +7211,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
           // 1人：公式と練習を重ねたその子のグラフ。2人から：選んだ子の線を重ねて比べる
           var one = c.length === 1 && !/^OB /.test(c[0]) ? recordChart(c[0], R.race, names[R.race]) || '<div class="sub">' + esc(c[0]) + 'さんは、記録が2つ以上になるとグラフが出ます。</div>' : '';
           if (R.ob) one = '';
-          return (isRelayKey(R.race) ? '<div class="hint">リレー（区間）は、区間の長さがちがうことがあるので、グラフにしていません。</div>' : one || multiChart(c, R.race, names[R.race], kindOf, R.ob)) +
+          return (isRelayKey(R.race) ? '<div class="hint">リレー（区間）は、区間の長さがちがうことがあるので、グラフにしていません。種目を「クロカンリレー区間 1.5km」のように距離つきに直すと、グラフになります。</div>' : one || multiChart(c, R.race, names[R.race], kindOf, R.ob)) +
             '<div class="row"><button class="btn small ghost" type="button" data-robt aria-pressed="' + !!R.ob + '">' + (R.ob ? 'OBの点線を消す' : 'OBも点線で重ねる') + '</button></div>' +
             (c.length === 1 ? '<div class="hint">ほかの子の名前も押すと、線を重ねて比べられます。</div>' : '') + recEditHtml(c, R) +
             '<div class="row"><span class="sub">' + c.length + '人を選んでいます</span><button class="link" type="button" data-cmpclear>選ぶのをやめる</button></div>';
@@ -7215,17 +7256,6 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     on('[data-rk]', function () { var n = this.dataset.rk, c = R.cmp || (R.cmp = []), i = c.indexOf(n); if (i >= 0) c.splice(i, 1); else c.push(n); R.open = ''; render(); });
     on('[data-cmpclear]', function () { R.cmp = []; render(); });
     on('[data-robt]', function () { R.ob = !R.ob; render(); });
-    var rde = view.querySelector('#recEdit'); if (rde) rde.addEventListener('toggle', function () { R.editOpen = rde.open; });
-    on('[data-recedit]', function () { R.edit = this.dataset.recedit; R.editOpen = true; render(); var f = view.querySelector('[data-recform]'); if (f) f.scrollIntoView({ block: 'center' }); });
-    on('[data-recx]', function () { R.edit = ''; render(); });
-    on('[data-rdel2]', function () { if (confirm('この記録を消しますか？（もとに戻せません）')) { var id = this.dataset.rdel2; R.edit = ''; call('deleteResult', { id: id }); } });
-    view.querySelectorAll('[data-recform]').forEach(function (f) {
-      f.addEventListener('submit', function (ev) {
-        ev.preventDefault(); var v = function (n) { var x = f.elements[n]; return x ? x.value : undefined; };
-        var id = f.dataset.recform; R.edit = '';
-        call('editRecord', { id: id, child: v('child'), race: v('race'), record: v('record'), wind: v('wind'), date: v('date'), meet: v('meet'), kind: v('kind') });
-      });
-    });
     on('[data-ikind]', function () { keep(); R.impKind = this.dataset.ikind; render(); });
     on('#recFixKind', function () { if (confirm('大会名が加速走・練習・ダッシュなどの記録を、「練習」の記録に直しますか？')) call('fixPracticeKinds', {}); });
     on('#recDedup', function () { if (confirm('2重に入っている記録を、1つだけ残して消しますか？')) call('removeDuplicateRecords', {}); });

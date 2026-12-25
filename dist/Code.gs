@@ -1376,7 +1376,7 @@ function handleStaff_(ev) {
  *   LINE_LOGIN_CHANNEL_SECRET … LINE ログインのチャネルシークレット（必須）
  */
 /** サーバー（Apps Script）の版。tools/build-pages.js が dist/Code.gs を作るときに入れる（画面の版とくらべて、古いままなら知らせる） */
-const SERVER_VERSION = '3c06f41ce8';
+const SERVER_VERSION = '2bb508b796';
 
 const CONFIG = {
   TIMEZONE: 'Asia/Tokyo',
@@ -1454,7 +1454,7 @@ const CHOICES = {
   TARGETS: ['全員', '3年生以上', '4年生以上', '希望者'],
   ABSENCE_REASONS: ['体調不良', '家の都合', '学校行事', 'その他'],
   // 大会の手続き（チェックリスト）の種類
-  TASKS: ['エントリー控え', '参加費支払い', 'プログラム', '受付', '招集', '進出', 'リレー予選', 'リレー決勝', 'レーン', 'ナンバー', 'リザルト', '陣地', '集金催促', 'エントリー催促', '参加費の受け渡し', '結果入力催促', '当番表メモ', '会長へ提出', '監督の了承', '集合の周知', '記録の更新'],
+  TASKS: ['部内案内', 'エントリー控え', '参加費支払い', 'プログラム', '受付', '招集', '進出', 'リレー予選', 'リレー決勝', 'レーン', 'ナンバー', 'リザルト', '陣地', '集金催促', 'エントリー催促', '参加費の受け渡し', '結果入力催促', '当番表メモ', '会長へ提出', '監督の了承', '集合の周知', '記録の更新'],
   // だれでも報告できる手続き（会場で助け合えるように）。ほかは役員と当番だけ
   OPEN_TASKS: ['招集', '進出', 'レーン', 'ナンバー', 'リザルト', '陣地'],
   ROUNDS: ['予選', '準決勝', '決勝', 'タイムレース'],
@@ -2845,7 +2845,7 @@ const API_ACTIONS = {
   saveRoster: { admin: true, run: saveRosterAction_ },
   removeRoster: { admin: true, run: removeRosterAction_ },
   graduateKid: { admin: true, run: graduateKidAction_ },
-  editRecord: { admin: true, run: editRecordAction_ },
+  editRecord: { run: editRecordAction_ },
   becomeOwner: { run: becomeOwnerAction_ },
   setOwner: { admin: true, run: setOwnerAction_ },
   adminCode: { admin: true, raw: true, run: adminCodeAction_ },
@@ -3867,7 +3867,7 @@ function saveResultAction_(ctx, p) {
 }
 
 /**
- * 記録を直す（役員だけ）。取り込んだ過去の記録など、大会に結びつかない記録も直せる。
+ * 記録を直す（役員、または自分の子の記録なら保護者も）。取り込んだ過去の記録など、大会に結びつかない記録も直せる。
  * 名前・種目・記録・日付・大会・風速・区分（公式／練習）。風速はメモの「風 +1.2」を書きかえる
  */
 function editRecordAction_(ctx, p) {
@@ -3884,6 +3884,9 @@ function editRecordAction_(ctx, p) {
     const row = readRows_(SHEETS.RESULTS).find((r) => r.id && r.id === p.id);
     if (!row) throw new Error('記録が見つかりません。');
     const child = String(p.child || row['子ども']).trim();
+    // 保護者は、自分の子の記録だけ直せる（名前を別の子に変えるのは役員だけ）
+    if (!ctx.admin && !childrenOf_(ctx.userId).some((c) => c.name === row['子ども'])) throw new Error('この記録は直せません（自分の子の記録だけ直せます）。');
+    if (!ctx.admin && child !== row['子ども']) throw new Error('名前を変えるのは役員だけです。');
     if (child !== row['子ども'] && !activeChildren_().some((c) => c.name === child)) throw new Error('名簿にない名前です。');
     let memo = String(row['メモ'] || '').split('・').filter((x) => x && !/^風\s*[+-]?\d/.test(x));
     if (w) memo.push('風 ' + (/^[+-]/.test(w) ? w : '+' + w));

@@ -166,7 +166,7 @@ const API_ACTIONS = {
   saveRoster: { admin: true, run: saveRosterAction_ },
   removeRoster: { admin: true, run: removeRosterAction_ },
   graduateKid: { admin: true, run: graduateKidAction_ },
-  editRecord: { admin: true, run: editRecordAction_ },
+  editRecord: { run: editRecordAction_ },
   becomeOwner: { run: becomeOwnerAction_ },
   setOwner: { admin: true, run: setOwnerAction_ },
   adminCode: { admin: true, raw: true, run: adminCodeAction_ },

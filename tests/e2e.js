@@ -674,7 +674,7 @@ async function openPortal(browser, gas, userId, name) {
       assert.ok((await a.textContent('.rtip')).includes('春季記録会'));
       await a.shot('15-records');
       // 取り込んだ記録を直す（日付・記録・風速）
-      await a.click('#recEdit summary');
+      await a.click('.recEdit summary');
       await a.click('[data-recedit] >> nth=0');
       await a.fill('[data-recform] [name=record]', '15.44');
       await a.fill('[data-recform] [name=wind]', '+2.4');

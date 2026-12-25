@@ -940,7 +940,7 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "700bb93de7";
+var BUILD = "6c87c82785";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
 var EXPECT_SERVER = "2bb508b796";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
@@ -4114,8 +4114,9 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     var st = raceStatus(e), det = e.detail || {}, applied = STEPS.indexOf(st) >= STEPS.indexOf('申込済み');
     var tdone = function (k) { return !!(taskOf(e.key, k, '') || {}).done; };
     var rows = [];
-    rows.push({ t: '大会の情報を入れる', done: !!e.detail, sub: e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ（「大会の内容を直す」から入れられます）' });
-    rows.push({ t: '参加費（1人・1種目）の案内', done: !!(det.feeSet || det.fee), sub: det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）' });
+    var fixA = ST.me.admin && !LITE ? ' <button class="link" type="button" data-fixrace="' + e.key + '">✎ 直す</button>' : '';
+    rows.push({ t: '大会の情報を入れる', done: !!e.detail, sub: (e.detail ? (det.target ? '対象 ' + esc(det.target) : '') : 'まだ') + fixA });
+    rows.push({ t: '参加費（1人・1種目）を入れる', done: !!(det.feeSet || det.fee), sub: (det.feeSet || det.fee ? (det.fee ? yen(det.fee) + '／' + feeUnit(det) + '。参加と答えたら払えます' : 'なし') : 'まだ（要項が出たら大会係が入れる）') + fixA });
     // 部内への案内（LINEグループなどで知らせた）は、役員が「案内した」を押して済にする
     var annc = taskOf(e.key, '部内案内', ''), can = canManage(e.key) || ST.me.admin;
     rows.push({ t: '部内への案内', done: !!(annc && annc.done), sub: annc && annc.done ? esc(annc.memo || '') + (can ? ' <button class="link" type="button" data-annc="0">取り消す</button>' : '') : 'まだ' + (can ? '（LINEグループなどで知らせたら押す） <button class="btn small" type="button" data-annc="1">📣 案内した</button>' : '') });

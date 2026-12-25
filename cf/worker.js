@@ -144,6 +144,25 @@ async function special(env, origin, action, p, key) {
       return { key: k };
     });
   }
+  // 役員：OB（卒業した子）の記録を入れる。名前はイニシャル（例：Y.R.（2025年度卒））。区分は「OB」で、いまの部員の記録とは分ける
+  if (action === 'addObRecords') {
+    await officerOnly(env, origin, key);
+    return run(env, origin, (g) => {
+      const sh = g.ctx.SpreadsheetApp.openById(g.props.SPREADSHEET_ID).getSheetByName('結果'), h = sh.data[0], col = (n) => h.indexOf(n);
+      const sig = (c, r, v, d) => [c, r, v, d].join('|');
+      const have = new Set(sh.data.slice(1).map((r) => sig(r[col('子ども')], r[col('種目')], r[col('記録')], String(r[col('大会・練習')]).slice(0, 10))));
+      let n = 0;
+      (p.rows || []).slice(0, 1000).forEach((x) => {
+        const child = String(x.child || '').slice(0, 30), race = String(x.race || '').slice(0, 30), rec = String(x.record || '').slice(0, 20), date = /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? x.date : '';
+        if (!/^OB /.test(child) || !race || !rec || !date || have.has(sig(child, race, rec, date))) return;
+        have.add(sig(child, race, rec, date));
+        const r = h.map(() => '');
+        Object.entries({ '日時': new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' '), '大会・練習': date + ' ' + String(x.meet || '').slice(0, 60), '子ども': child, '種目': race, '記録': rec, 'メモ': String(x.memo || '').slice(0, 100), id: crypto.randomUUID().slice(0, 10), '区分': 'OB', '表示名': '役員', userId: 'STAFF' }).forEach(([k, v]) => { if (col(k) >= 0) r[col(k)] = v; });
+        sh.data.push(r); n++;
+      });
+      return n + '件のOBの記録を入れました';
+    });
+  }
   // 役員：子どもの名前を直す（当番・エントリーなどもいっしょに）＋ きょうだいを1つの家族にする
   if (action === 'kidsFix') {
     await officerOnly(env, origin, key);

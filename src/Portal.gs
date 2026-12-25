@@ -313,7 +313,7 @@ function buildState_(ctx) {
   const pracKeys = {};
   readRows_(SHEETS.EVENTS).forEach((e) => { if (!races[e.eventKey] && (e['種別'] || guessType_(e['タイトル'])) === '練習') pracKeys[e.eventKey] = true; });
   const results = readRows_(SHEETS.RESULTS)
-    .filter((x) => kidNames[x['子ども']] && x['記録'])
+    .filter((x) => (kidNames[x['子ども']] || x['区分'] === 'OB') && x['記録'])
     .map((x, i) => ({ id: x.id || '', key: x.eventKey, meet: x['大会・練習'] || String(x['日時']).slice(0, 10), date: (x['大会・練習'] || x['日時']).slice(0, 10), child: x['子ども'], race: x['種目'], record: x['記録'], place: x['順位'], round: x['ラウンド'], memo: x['メモ'], kind: /加速/.test(String(x['メモ'] || '')) ? '練習' : x['区分'] || (x.eventKey && !pracKeys[x.eventKey] ? '公式' : '練習') }));
 
   const manageKeys = raceKeysAll.filter((k) => ctx.admin || duties.some((x) => x.key === k && x.fam === ctx.famId) || raceStaff.some((x) => x.key === k && x.fam === ctx.famId));

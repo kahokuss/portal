@@ -6992,18 +6992,39 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   }
 
   /** 種目ごとの自己ベスト表（役員）。公式・練習を切りかえ。過去の記録は表やファイルから取り込める */
+  /** Gemini・ChatGPT などに、リザルトのPDFや写真といっしょに渡す指示（この形で返してもらえば、そのまま貼り付けられる） */
+  function aiRecPrompt() {
+    var kids = (ST.kids || []).map(function (k) { return '- ' + k.name + (k.grade ? '（' + k.grade + '年）' : ''); }).join('\n');
+    var t = '# 陸上のリザルトから、クラブの子の記録を表にしてください\n\n' +
+      '添付したリザルト（PDF・写真）から、**' + (ST.club || 'クラブ') + '** の子の個人種目の記録だけを取り出して、下の形の表（タブ区切り）にしてください。\n\n' +
+      '## 出力の形\n\n- 1行目は見出し：`名前	種目	記録	風速	日付	大会	競技場`\n- 1行に1記録。タブ区切りのテキストを、コードブロック（```）の中に入れて出してください。説明の文はいりません。\n\n' +
+      '## 決まり\n\n- **名前**：下の名簿と同じ書き方（名字と名前のあいだに半角スペース）。名簿にない子は、リザルトの名前のまま。\n' +
+      '- **種目**：50m・100m・800m・1000m・80mH・走幅跳・走高跳・ジャベボール投 など、リザルトの種目名（「小学5年男子」などの区分は入れない）。\n' +
+      '- **記録**：半角で。タイムは `14.99`・`2:51.21`、跳躍・投てきは `3m78`・`32m05`（メートルのあとに m、センチは2けた）。\n' +
+      '- **風速**：`+1.2`・`-0.5`。ないときは空欄。\n- **日付**：`2026-09-27` の形。2日間の大会は、その種目の日。\n' +
+      '- **入れないもの**：リレー（4×100mR など）、DNS・DNF・DQ・欠場、記録のない行。予選と決勝の両方があれば両方入れる。\n' +
+      '- 名前・記録は推測しないで、読めないところは行ごとはぶいてください。\n\n' +
+      '## 名簿\n\n' + (kids || '（名簿なし）') + '\n\n## 例\n\n```\n名前	種目	記録	風速	日付	大会	競技場\n山田 はな	100m	15.32	-0.5	2026-08-30	県ジュニア陸上競技選手権大会	倉吉市営陸上競技場\n山田 はな	走幅跳	3m21	+0.4	2026-08-30	県ジュニア陸上競技選手権大会	倉吉市営陸上競技場\n```\n';
+    return '<details class="hint"><summary>🤖 Gemini・ChatGPT で表にしてもらう（指示文をコピー）</summary><div class="sub">リザルトのPDFや写真といっしょに、この指示文をAIに貼ってください。返ってきた表を、下の欄にそのまま貼り付けると取り込めます。名簿の名前も入っています。</div>' +
+      '<pre class="copybox" style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12px">' + esc(t) + '</pre><button class="btn small" type="button" data-copytext="' + esc(t) + '">指示文をコピー</button></details>';
+  }
   function adminRecords() {
     var R = S.rec || (S.rec = { race: '', kind: '公式', open: '', paste: '', preview: null, impKind: '公式', impDate: '', impMeet: '' });
     var races = [], names = {};
     // 種目のボタンは、公式・練習で分ける（坂道ダッシュなど練習だけの種目は「練習」に、大会の種目は「公式」に）
-    ST.results.forEach(function (r) { if (r.kind !== R.kind) return; var c = canon(r.race); if (!names[c]) { names[c] = r.race; races.push(c); } });
+    // 歴代：いまの部員の公式ベスト ＋ OB（イニシャル）のベスト
+    var ALL = R.kind === '歴代', inKind = function (r) { return ALL ? r.kind === '公式' || r.kind === 'OB' : r.kind === R.kind; };
+    ST.results.forEach(function (r) { if (!inKind(r)) return; var c = canon(r.race); if (!names[c]) { names[c] = r.race; races.push(c); } });
     if (!R.race || races.indexOf(R.race) < 0) R.race = races[0] || '';
     var h = backBtn() + toastHtml();
     if (ST.results.length) {
-      var rows = ST.kids.map(function (k) { var b = bests(k.name, R.kind)[R.race]; return b ? { k: k, b: b, n: ST.results.filter(function (x) { return x.child === k.name && x.kind === R.kind && canon(x.race) === R.race; }).length } : null; }).filter(Boolean)
+      var people = ST.kids.map(function (k) { return { k: k, kind: ALL ? '公式' : R.kind }; });
+      if (ALL) { var obs = {}; ST.results.forEach(function (x) { if (x.kind === 'OB') obs[x.child] = 1; }); Object.keys(obs).forEach(function (n) { people.push({ k: { name: n, grade: 'OB' }, kind: 'OB' }); }); }
+      var rows = people.map(function (p) { var k = p.k, b = bests(k.name, p.kind)[R.race]; return b ? { k: k, b: b, n: ST.results.filter(function (x) { return x.child === k.name && x.kind === p.kind && canon(x.race) === R.race; }).length } : null; }).filter(Boolean)
         .sort(function (a, b) { return isBetter(a.b.race, a.b.record, b.b.record) ? -1 : isBetter(b.b.race, b.b.record, a.b.record) ? 1 : 0; });
-      h += '<section class="card"><h2>' + (R.kind === '公式' ? '自己ベスト表（公式）' : '練習ベスト表') + '<small>' + rows.length + '人</small></h2>' +
-        '<div class="choice">' + ['公式', '練習'].map(function (x) { return '<button type="button" data-rkind="' + x + '" aria-pressed="' + (R.kind === x) + '">' + (x === '公式' ? '公式（大会）' : '練習') + '</button>'; }).join('') + '</div>' +
+      h += '<section class="card"><h2>' + (ALL ? '歴代ベスト（OBもふくむ・公式）' : R.kind === '公式' ? '自己ベスト表（公式）' : '練習ベスト表') + '<small>' + rows.length + '人</small></h2>' +
+        '<div class="choice">' + ['公式', '練習', '歴代'].map(function (x) { return '<button type="button" data-rkind="' + x + '" aria-pressed="' + (R.kind === x) + '">' + (x === '公式' ? '公式（大会）' : x === '歴代' ? '歴代（OBも）' : '練習') + '</button>'; }).join('') + '</div>' +
+        (ALL ? '<div class="hint">OB・元部員は、名前をイニシャルにしています（読み方はリザルトのカナから）。陸協のリザルトから取り込んだ記録です。</div>' : '') +
         '<div class="tabs">' + races.map(function (c) { return '<button type="button" data-rr="' + esc(c) + '" aria-pressed="' + (R.race === c) + '">' + esc(names[c]) + '</button>'; }).join('') + '</div>' +
         (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>順</th><th>名前</th><th>学年</th><th>記録</th><th>いつ・どこで</th><th>回数</th></tr></thead><tbody>' + rows.map(function (x, i) {
           return '<tr data-rk="' + esc(x.k.name) + '" style="cursor:pointer"' + (R.open === x.k.name ? ' class="hl"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(x.k.name) + '</td><td>' + (x.k.grade || '') + '</td><td><b>' + esc(x.b.record) + '</b></td><td class="wrap"><span class="nw">' + md(x.b.date) + '</span> <span class="sub">' + esc(String(x.b.meet).replace(/^\d{4}-\d{2}-\d{2}\s*/, '')) + '</span></td><td>' + x.n + '</td></tr>';
@@ -7019,6 +7040,7 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
     } else h += '<div class="card empty">まだ記録がありません。</div>';
     h += '<section class="card"' + dropAttr('form', '', 'rec', '', true) + '><h2>過去の記録を取り込む</h2>' +
       '<div class="sub">いまつけている表を、<b>Excelやスプレッドシートからそのままコピーして貼り付け</b>るか、<b>ファイル（.xlsx・.csv）をドロップ</b>してください。1行目に見出し（名前・種目・記録・日付・大会、または 名前・100m・走幅跳…）があれば読み取ります。</div>' +
+      aiRecPrompt() +
       '<form class="f" id="recForm"><textarea id="recIn" placeholder="名前&#9;100m&#9;走幅跳&#10;山田たろう&#9;15.21&#9;3m45&#10;（横に種目が並ぶ表でも、1行に1記録の表でもOK）">' + esc(R.paste) + '</textarea>' +
       '<div class="row"><label class="btn small ghost upl">📄 ファイルを選ぶ<input type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" id="recFile" hidden></label><span class="hint" id="recFileName"></span></div>' +
       '<div class="lbl">この記録は</div><div class="choice">' + ['公式', '練習'].map(function (x) { return '<button type="button" data-ikind="' + x + '" aria-pressed="' + (R.impKind === x) + '">' + (x === '公式' ? '公式（大会）' : '練習') + '</button>'; }).join('') + '</div>' +

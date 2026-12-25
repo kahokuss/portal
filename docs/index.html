@@ -937,9 +937,9 @@ var CLUB = "河北SS";
 // GitHub Pages に置いた画面では、Apps Script のウェブアプリの URL が入る（Apps Script の画面では空）
 var API_URL = "https://script.google.com/macros/s/AKfycbyUMYsbH2Ivw5SlLrcQxO4DCnb1Gj2K8JNSYmgrlqYlXuoCYs9guHuqi0FN2m65t2qz/exec";
 // GitHub Pages の画面の版（tools/build-pages.js が入れる）。新しい版が出ていたら読み直すのに使う
-var BUILD = "ab3870e560";
+var BUILD = "071351cc21";
 // この画面に合うサーバー（Apps Script）の版。ちがえば「サーバーの更新がまだ」と知らせる
-var EXPECT_SERVER = "c3477fe22a";
+var EXPECT_SERVER = "23e5aed3d4";
 // 保護者ポータル（軽い版）：役員だけの画面は入っていない。「管理」は役員ページ（staff/）へ
 var LITE = true;
 // サーバーの更新で貼るコード（GitHub の dist/Code.gs をそのまま表示）
@@ -6109,6 +6109,22 @@ document.getElementById('clubName').textContent = CLUB + (STAFF_SITE ? ' 役員�
   // （役員ページだけ：adminTable）
 
   /** 種目ごとの自己ベスト表（役員）。公式・練習を切りかえ。過去の記録は表やファイルから取り込める */
+  /** Gemini・ChatGPT などに、リザルトのPDFや写真といっしょに渡す指示（この形で返してもらえば、そのまま貼り付けられる） */
+  function aiRecPrompt() {
+    var kids = (ST.kids || []).map(function (k) { return '- ' + k.name + (k.grade ? '（' + k.grade + '年）' : ''); }).join('\n');
+    var t = '# 陸上のリザルトから、クラブの子の記録を表にしてください\n\n' +
+      '添付したリザルト（PDF・写真）から、**' + (ST.club || 'クラブ') + '** の子の個人種目の記録だけを取り出して、下の形の表（タブ区切り）にしてください。\n\n' +
+      '## 出力の形\n\n- 1行目は見出し：`名前	種目	記録	風速	日付	大会	競技場`\n- 1行に1記録。タブ区切りのテキストを、コードブロック（```）の中に入れて出してください。説明の文はいりません。\n\n' +
+      '## 決まり\n\n- **名前**：下の名簿と同じ書き方（名字と名前のあいだに半角スペース）。名簿にない子は、リザルトの名前のまま。\n' +
+      '- **種目**：50m・100m・800m・1000m・80mH・走幅跳・走高跳・ジャベボール投 など、リザルトの種目名（「小学5年男子」などの区分は入れない）。\n' +
+      '- **記録**：半角で。タイムは `14.99`・`2:51.21`、跳躍・投てきは `3m78`・`32m05`（メートルのあとに m、センチは2けた）。\n' +
+      '- **風速**：`+1.2`・`-0.5`。ないときは空欄。\n- **日付**：`2026-09-27` の形。2日間の大会は、その種目の日。\n' +
+      '- **入れないもの**：リレー（4×100mR など）、DNS・DNF・DQ・欠場、記録のない行。予選と決勝の両方があれば両方入れる。\n' +
+      '- 名前・記録は推測しないで、読めないところは行ごとはぶいてください。\n\n' +
+      '## 名簿\n\n' + (kids || '（名簿なし）') + '\n\n## 例\n\n```\n名前	種目	記録	風速	日付	大会	競技場\n山田 はな	100m	15.32	-0.5	2026-08-30	県ジュニア陸上競技選手権大会	倉吉市営陸上競技場\n山田 はな	走幅跳	3m21	+0.4	2026-08-30	県ジュニア陸上競技選手権大会	倉吉市営陸上競技場\n```\n';
+    return '<details class="hint"><summary>🤖 Gemini・ChatGPT で表にしてもらう（指示文をコピー）</summary><div class="sub">リザルトのPDFや写真といっしょに、この指示文をAIに貼ってください。返ってきた表を、下の欄にそのまま貼り付けると取り込めます。名簿の名前も入っています。</div>' +
+      '<pre class="copybox" style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12px">' + esc(t) + '</pre><button class="btn small" type="button" data-copytext="' + esc(t) + '">指示文をコピー</button></details>';
+  }
   // （役員ページだけ：adminRecords）
   /** 表計算のファイル（.xlsx・.csv）を読む。.xlsx は SheetJS を使う（そのときだけ読み込む） */
   function readTableFile(file, done) {
